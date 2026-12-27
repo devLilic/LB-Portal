@@ -18,6 +18,11 @@ describe('CSV refresh and select last graphic', () => {
     expect(isRefreshLastCsvKey(key(' ', 'Space'))).toBe(false)
   })
 
+  it.each(['1', '2', '3'])('keeps Numpad0 in title number %s0', prefix => {
+    expect(isRefreshLastCsvKey(key('0', 'Numpad0'), prefix)).toBe(false)
+    expect(isRefreshLastCsvKey(key('u', 'KeyU'), prefix)).toBe(true)
+  })
+
   it('selects the last CSV title across groups in record order', () => {
     const first = group('first'), second = group('second')
     first.titles = [title('a', 2), title('c', 8)]

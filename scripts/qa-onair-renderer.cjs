@@ -164,6 +164,9 @@ async function main() {
           if (window.__shortcutFail) return { projectId: id, folderPath: second.folderPath, snapshot: window.__secondSnapshot, error: { code: 'READ_FAILED' }, busy: false }
           const snapshot = structuredClone(window.__secondSnapshot)
           snapshot.loadedAt = new Date().toISOString()
+          for (const nr of ['1', '2', '3', '10', '14', '20', '30']) {
+            snapshot.groups[1].titles.push({ ...snapshot.groups[1].titles[0], id: 'number-' + nr, nr })
+          }
           snapshot.groups[1].titles.push({ id: 'new-last-title', source: { file: 'Titles.csv', record: 99, line: 100 }, nr: '99', title: 'Titlu nou QA', supratitle: '', template: '05_Titlu_Ultima_Ora' })
           return { projectId: id, folderPath: second.folderPath, snapshot, error: null, busy: false }
         }
@@ -225,11 +228,22 @@ async function main() {
     await last.waitFor()
     await page.waitForFunction(() => document.activeElement?.getAttribute('data-onair-item-id') === 'new-last-title')
     assert.equal(await page.getByRole('tab', { name: 'Beta 7' }).getAttribute('aria-selected'), 'true')
+    for (const nr of ['10', '20', '30', '14']) {
+      // Supply Num Lock-on keys explicitly. Playwright maps physical numpad keys to navigation.
+      for (const digit of nr) {
+        await page.locator(':focus').dispatchEvent('keydown', { key: digit, code: 'Numpad' + digit, bubbles: true, cancelable: true })
+      }
+      assert.equal(await page.evaluate(() => document.activeElement?.dataset.onairItemId), 'number-' + nr)
+      assert.equal(await page.evaluate(() => window.__onAirCalls.refresh), 2)
+      await page.waitForTimeout(900)
+    }
+    await page.keyboard.press('Numpad0')
+    await page.waitForFunction(() => window.__onAirCalls.refresh === 3 && document.activeElement?.dataset.onairItemId === 'new-last-title')
     assert.equal(await page.evaluate(() => window.__onAirCalls.played), undefined, 'refresh must not play')
     await page.keyboard.press('Space')
     await page.waitForFunction(() => window.__onAirCalls.played?.itemId === 'new-last-title')
     await page.keyboard.press('Numpad0')
-    await page.waitForFunction(() => window.__onAirCalls.refresh === 3)
+    await page.waitForFunction(() => window.__onAirCalls.refresh === 4)
     await page.waitForFunction(() => document.activeElement?.getAttribute('data-onair-item-id') === 'new-last-title')
     await page.evaluate(() => { window.__shortcutFail = true })
     await page.keyboard.press('u')

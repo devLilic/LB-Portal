@@ -26,7 +26,7 @@ export function findLastCsvGraphic(groups: OnAirGroup[]): CsvGraphicSelection | 
   return null
 }
 
-export function isRefreshLastCsvKey(event: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey'>): boolean {
+export function isRefreshLastCsvKey(event: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey'>, pendingDigits = ''): boolean {
   if (event.ctrlKey || event.altKey || event.metaKey) return false
-  return (event.code === 'Numpad0' && !event.shiftKey) || event.key.toLowerCase() === 'u'
+  return (event.code === 'Numpad0' && !event.shiftKey && !pendingDigits) || event.key.toLowerCase() === 'u'
 }

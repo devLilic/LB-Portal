@@ -6,6 +6,8 @@
 
 **Space** execută acțiunea PLAY/Resume existentă pentru elementul focalizat. U și Numpad 0 nu trimit comenzi LiveBoard. Repetarea automată a tastei este ignorată, iar o eroare de citire nu selectează un element din datele vechi. Cifra 0 din rândul superior își păstrează navigarea după număr. Scurtăturile nu se aplică proiectelor Plasma sau câmpurilor de editare.
 
+În cele 850 ms după prima cifră, **Numpad 0** completează numărul titlului (10, 20, 30 etc.) fără refresh. Folosit separat, după expirarea intervalului, selectează ultima burtieră după refresh. **U** rămâne disponibil și în timpul tastării unui număr.
+
 Identificarea tastelor și selectarea ultimului titlu sunt verificate în `tests/unit/onair/csvLastGraphic.spec.ts`.
 Proba renderer `LB_PORTAL_QA_CSV_SHORTCUT=1 node scripts/qa-onair-renderer.cjs` verifică U, Numpad 0, focalizarea grupului nou, Space și eroarea de citire cu API-uri simulate. Se rulează după `npx vite build`.
 

@@ -280,7 +280,7 @@ export default function OnAirPage({selectedProjectId,onSelectedProjectIdChange,c
  },[project?.id,folderPath,busy,loading,loadSnapshot,mosProject,loadedSelection?.playlistId])
  useEffect(()=>{
   const handleCsvLastKey=(event:KeyboardEvent)=>{
-   if(!isRefreshLastCsvKey(event)||!project||!folderPath||mosProject?.mode==='plasma'||operatorPanelOpen)return
+   if(!isRefreshLastCsvKey(event,titleNumberBuffer.current)||!project||!folderPath||mosProject?.mode==='plasma'||operatorPanelOpen)return
    const target=event.target instanceof HTMLElement?event.target:null
    if(target?.closest('input,select,textarea,[contenteditable="true"]'))return
    if(target&&target!==document.body&&!target.closest('.onair-page,.onair-nav-controls'))return
@@ -296,8 +296,9 @@ export default function OnAirPage({selectedProjectId,onSelectedProjectIdChange,c
     setCsvFocusRequest({...last,projectId:project.id})
    })
   }
-  window.addEventListener('keydown',handleCsvLastKey)
-  return()=>window.removeEventListener('keydown',handleCsvLastKey)
+  // Decide before list navigation appends the current digit to the buffer.
+  window.addEventListener('keydown',handleCsvLastKey,true)
+  return()=>window.removeEventListener('keydown',handleCsvLastKey,true)
  },[project?.id,folderPath,mosProject?.mode,operatorPanelOpen,busy,loading,projectActivationBusy,loadSnapshot])
  useEffect(()=>{
   if(!project||mosProject?.mode!=='plasma')return
@@ -398,7 +399,7 @@ export default function OnAirPage({selectedProjectId,onSelectedProjectIdChange,c
 
  useEffect(()=>{
   const handleListKeys=(event:KeyboardEvent)=>{
-   if(isRefreshLastCsvKey(event)&&event.code==='Numpad0'&&snapshot?.source!=='plasma-mos'&&mosProject?.mode!=='plasma'&&folderPath)return
+   if(event.defaultPrevented)return
    const isVertical=event.key==='ArrowDown'||event.key==='ArrowUp'
    const isHorizontal=event.key==='ArrowRight'||event.key==='ArrowLeft'
    const isSpace=event.key===' '||event.key==='Spacebar'
@@ -463,7 +464,7 @@ export default function OnAirPage({selectedProjectId,onSelectedProjectIdChange,c
   }
   window.addEventListener('keydown',handleListKeys)
   return()=>window.removeEventListener('keydown',handleListKeys)
- },[selectedItemId,snapshot?.source,mosProject?.mode,folderPath])
+ },[selectedItemId])
 
  return <>
   {controlsHost&&createPortal(<div className="onair-nav-controls">{import.meta.env.DEV&&<button className="onair-preview-open" type="button" onClick={()=>void window.lbPortalApi.openDevPreview()}>Preview grafică DEV</button>}<button className="onair-refresh" type="button" disabled={!project||(mosProject?.mode==='plasma'?!loadedSelection:!folderPath)||busy||loading} aria-busy={busy} onClick={()=>project&&void(mosProject?.mode==='plasma'?(loadedSelection&&preparePlasmaSnapshot(project.id,loadedSelection)):loadSnapshot(project.id,true))}>{t('refresh')}</button><button ref={operatorButtonRef} type="button" className={`onair-operator-toggle${liveBoardConnection?.status==='error'||connectionError?' has-error':''}`} aria-label={t(operatorPanelOpen?'closeOperatorControls':'openOperatorControls')} title={t(operatorPanelOpen?'closeOperatorControls':'openOperatorControls')} aria-haspopup="true" aria-expanded={operatorPanelOpen} aria-controls="onair-operator-panel" onClick={()=>setOperatorPanelOpen(open=>!open)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>,controlsHost)}
