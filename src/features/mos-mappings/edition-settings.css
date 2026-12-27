@@ -1,0 +1,11 @@
+.edition-settings { display:grid;gap:4px;min-width:0;max-width:100%;color:#c4d0e0;font-size:12px;font-weight:650 }
+.edition-settings .edition-configure { display:flex;justify-content:space-between;align-items:center;gap:16px;text-align:left;overflow-wrap:anywhere;min-width:min(260px,100%) }
+.edition-settings dialog { width:min(690px,92vw);max-height:80vh;overflow:auto;padding:18px;background:#101b2b;color:#e9f0fa;border:1px solid #41638a;border-radius:10px }
+.edition-settings dialog::backdrop { background:#030812bc }
+.edition-settings dialog :is(header,footer) { display:flex;gap:8px;align-items:center;flex-wrap:wrap }
+.edition-settings dialog header { justify-content:space-between;margin-bottom:16px;font-size:14px }
+.edition-settings dialog footer { margin-top:18px }
+.edition-settings dialog footer button:first-child { margin-right:auto }
+.edition-settings dialog footer button:last-child { background:#27518c }
+.edition-setting-row { display:grid;align-items:end;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:8px;margin-top:10px }
+.edition-settings [role=alert] { color:#ffb6ab }

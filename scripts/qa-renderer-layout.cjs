@@ -297,37 +297,13 @@ async function main() {
     await page.getByLabel('Proiect editat').selectOption(duplicateProjectId)
     assert.equal(await page.getByLabel('Numele proiectului').inputValue(), 'QA Copie independentă', 'The saved duplicate name should appear in the editor after reload.')
 
-    await page.locator('.portal-nav button').first().click()
-    await page.getByLabel('Proiect activ').waitFor()
-    await page.locator('.lb-manual-journal summary').click()
-    await page.locator('.lb-state.state-suspended').waitFor({ timeout: 5000 })
-    const consoleText = await page.locator('.lb-runtime').innerText()
-    const rawTranslationKeys = [...new Set(consoleText.match(/liveBoard\.[\w.-]+/g) ?? [])]
-    assert.deepEqual(rawTranslationKeys, [], `Console fixture contains untranslated LiveBoard keys: ${rawTranslationKeys.join(', ')}`)
-    assert.ok(consoleText.includes('Secțiune sursă: Nume'), 'Journal should show the saved source section name.')
-    assert.ok(!consoleText.includes('qa-nume'), 'Journal should not expose the fixture section ID when its saved name is available.')
-    await page.setViewportSize({ width: 1280, height: 1000 })
-    const consoleMetrics = await page.evaluate(() => {
-      const doc = document.documentElement
-      const offenders = [...document.querySelectorAll('body *')].map(element => {
-        const rect = element.getBoundingClientRect()
-        const style = getComputedStyle(element)
-        return { tag: element.tagName.toLowerCase(), className: typeof element.className === 'string' ? element.className : '', id: element.id, text: (element.innerText || '').trim().slice(0, 72), left: Math.round(rect.left * 10) / 10, right: Math.round(rect.right * 10) / 10, width: Math.round(rect.width * 10) / 10, boxSizing: style.boxSizing }
-      }).filter(item => item.width > 0 && item.right > window.innerWidth + 1).sort((a, b) => b.right - a.right).slice(0, 8)
-      const startX = window.scrollX
-      window.scrollTo({ left: 100000, top: window.scrollY, behavior: 'instant' })
-      const maxScrollX = window.scrollX
-      window.scrollTo({ left: startX, top: window.scrollY, behavior: 'instant' })
-      return { viewport: 1280, innerWidth: window.innerWidth, clientWidth: doc.clientWidth, scrollWidth: doc.scrollWidth, maxScrollX, overflow: maxScrollX > 1, view: 'console', offenders }
-    })
-    console.log(`CONSOLE_METRICS ${JSON.stringify(consoleMetrics, null, 2)}`)
-    const consolePath = path.resolve(screenshotDir, 'console-suspended-fixture-1280.png')
-    await page.screenshot({ path: consolePath, fullPage: true })
-    console.log(`SCREENSHOT ${consolePath}`)
+    const navigationLabels = (await page.locator('.portal-nav button').allTextContents()).map(label => label.trim())
+    assert.ok(!navigationLabels.some(label => /console/i.test(label)), 'The removed Console tab must not appear in the main navigation.')
+    assert.equal(await page.locator('.console-page, .lb-runtime, .console-requests').count(), 0, 'Console-only panels must not render in the application.')
 
     console.log('METRICS ' + JSON.stringify(measurements, null, 2))
     assert.deepEqual(runtimeErrors, [], `Renderer emitted errors: ${runtimeErrors.join(' | ')}`)
-    const overflow = [...measurements.filter(item => item.overflow), ...(consoleMetrics.overflow ? [consoleMetrics] : [])]
+    const overflow = measurements.filter(item => item.overflow)
     if (overflow.length) console.error(`LAYOUT_OVERFLOW ${JSON.stringify(overflow)}`)
     assert.equal(overflow.length, 0, 'A measured renderer viewport has horizontal document overflow.')
     for (const item of measurements.filter(item => item.viewport >= 1280)) {

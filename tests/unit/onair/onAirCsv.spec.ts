@@ -1,10 +1,11 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSettingsStore } from '../../../electron/main/modules/settings/settingsStore'
 import { createOnAirCsvService } from '../../../electron/main/onair/onAirCsvService'
 import { assembleOnAirGroups, OnAirCsvError, parseOnAirCsvFile } from '../../../electron/main/onair/parseOnAirCsv'
+import { replacePlasmaMosPlaylist, selectPlasmaMosPlaylist } from '../../../electron/main/onair/plasmaMosPlaylistStore'
 import type { OnAirCsvFileName } from '../../../electron/main/onair/parseOnAirCsv'
 import type { MosProjectsConfig } from '../../../src/shared/settings/mosProjects'
 
@@ -21,6 +22,7 @@ const defaultColumns: Record<string, Record<string, string>> = {
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   while (services.length) services.pop()!.dispose()
   while (tempDirs.length) rmSync(tempDirs.pop()!, { recursive: true, force: true })
 })
@@ -128,6 +130,171 @@ describe('OnAir PA CSV parsing', () => {
 })
 
 describe('OnAir PA CSV service', () => {
+  it('persists only a valid Plasma server origin', () => {
+    const { store } = fixture()
+    expect(store.setSetting('plasmaConnection', { baseUrl: 'https://plasma.example.test/' })).toEqual({ baseUrl: 'https://plasma.example.test' })
+    expect(() => store.setSetting('plasmaConnection', { baseUrl: 'https://user:secret@plasma.example.test/path' })).toThrow(/origin/i)
+  })
+
+  it('pulls a configured Plasma playlist with the receiver key and stores it under the local project ID', async () => {
+    const { settingsDir, store } = fixture()
+    const projects = store.getSetting('mosMappings') as MosProjectsConfig
+    const projectId = 'sport-local-id'
+    store.setSetting('mosMappings', {
+      ...projects,
+      projects: [...projects.projects, { id: projectId, name: 'Sport', kind: 'standalone', mode: 'plasma', plasmaPlaylistTitle: 'SPORT 19:42-19:52', mappings: { version: 1, sections: [] } }],
+    })
+    store.setSetting('plasmaConnection', { baseUrl: 'https://plasma.example.test' })
+    mkdirSync(settingsDir, { recursive: true })
+    writeFileSync(path.join(settingsDir, 'lb-portal-receiver.json'), JSON.stringify({ accessKey: 'a'.repeat(64) }))
+    const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => new Response(JSON.stringify({
+      snapshot: { playlistId: 'playlist-42', playlistTitle: 'SPORT 19:42-19:52', updatedAt: '2026-11-15T10:00:00.000Z', groups: [{ id: 'beta-1', technicalTitle: 'MD SPORT', items: [{ id: 'mos-1', template: '06_Sport', values: { Titlu: 'Finala' }, order: 0 }] }] },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const service = makeService(settingsDir, store)
+    const result = await service.preparePlasmaSnapshot(projectId)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://plasma.example.test/api/lb-portal/onair/playlist')
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({ Authorization: `Bearer ${'a'.repeat(64)}` })
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({ sourceTitle: 'SPORT 19:42-19:52' })
+    expect(result.snapshot).toMatchObject({ projectId, source: 'plasma-mos', sourcePlaylistId: 'playlist-42', groups: [{ id: 'beta-1', name: 'MD SPORT', plasmaMosItems: [{ template: '06_Sport', values: { Titlu: 'Finala' } }] }] })
+    expect(result.error).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('lists and persists an explicit Plasma edition selection while retaining the previous selection on failure', async () => {
+    const { settingsDir, store } = fixture()
+    const config = store.getSetting('mosMappings') as MosProjectsConfig
+    const projectId = 'edition-project'
+    store.setSetting('mosMappings', { ...config, projects: [...config.projects, { id: projectId, name: 'Sport', kind: 'standalone', mode: 'plasma', plasmaPlaylistTitle: 'Sport', mappings: { version: 1, sections: [] } }] })
+    store.setSetting('plasmaConnection', { baseUrl: 'https://plasma.example.test' })
+    mkdirSync(settingsDir, { recursive: true })
+    writeFileSync(path.join(settingsDir, 'lb-portal-receiver.json'), JSON.stringify({ accessKey: 'b'.repeat(64) }))
+    const fetchMock = vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>
+      if (body.action === 'catalog') return new Response(JSON.stringify({ editions: [13, 19].map(hour => ({ sourceTitle: 'Sport', date: '2026-12-15', scheduled: true, playlistId: `edition-${hour}`, workAt: `2026-12-15T${hour}:00:00.000Z`, playlistTitle: `Sport ${hour}`, updatedAt: '2026-12-15T10:00:00.000Z' })) }), { status: 200 })
+      return new Response(JSON.stringify({ snapshot: { playlistId: 'edition-19', sourceTitle: 'Sport', date: '2026-12-15', workAt: '2026-12-15T19:00:00.000Z', playlistTitle: 'Sport 19', updatedAt: '2026-12-15T10:00:00.000Z', groups: [{ id: 'story-19', technicalTitle: 'MD SPORT', items: [{ id: 'graphic-19', template: '11_Vox', values: [], order: 0 }] }] } }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const service = makeService(settingsDir, store)
+    const editions = await service.listPlasmaEditions(projectId, '2026-12-15')
+    expect(editions.map(item => item.playlistId)).toEqual(['edition-13', 'edition-19'])
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({ action: 'catalog', date: '2026-12-15', titles: ['Sport'] })
+    const selected = await service.preparePlasmaSnapshot(projectId, { sourceTitle: ' sport ', date: '2026-12-15', playlistId: 'edition-19' })
+    expect(selected.snapshot).toMatchObject({ sourcePlaylistId: 'edition-19', sourceTitle: 'Sport', editionDate: '2026-12-15', workAt: '2026-12-15T19:00:00.000Z' })
+    expect(selected.snapshot?.groups[0]?.plasmaMosItems?.[0]?.values).toEqual({})
+    fetchMock.mockImplementationOnce(async () => { throw new Error('offline') })
+    const failed = await service.preparePlasmaSnapshot(projectId, { sourceTitle: 'Sport', date: '2026-12-15', playlistId: 'edition-13' })
+    expect(failed.snapshot?.sourcePlaylistId).toBe('edition-19')
+    expect(failed.error?.code).toBe('PLASMA_UNAVAILABLE')
+    expect(service.getSnapshot(projectId).snapshot?.sourcePlaylistId).toBe('edition-19')
+    vi.unstubAllGlobals()
+  })
+
+  it('reports the exact safe reason Plasma returned for a historical edition failure', async () => {
+    const { settingsDir, store } = fixture()
+    const config = store.getSetting('mosMappings') as MosProjectsConfig
+    const projectId = 'edition-error-project'
+    store.setSetting('mosMappings', { ...config, projects: [...config.projects, { id: projectId, name: 'Sport', kind: 'standalone', mode: 'plasma', plasmaPlaylistTitle: 'Sport', mappings: { version: 1, sections: [] } }] })
+    store.setSetting('plasmaConnection', { baseUrl: 'https://plasma.example.test' })
+    mkdirSync(settingsDir, { recursive: true })
+    writeFileSync(path.join(settingsDir, 'lb-portal-receiver.json'), JSON.stringify({ accessKey: 'c'.repeat(64) }))
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'Ediția ENPS exactă nu mai este disponibilă.' }), { status: 404, headers: { 'Content-Type': 'application/json' } })))
+
+    const result = await makeService(settingsDir, store).preparePlasmaSnapshot(projectId, { sourceTitle: 'Sport', date: '2026-12-14', selectionId: 'a'.repeat(64) })
+
+    expect(result.error).toEqual({ code: 'PLASMA_UNAVAILABLE', detail: 'HTTP 404: Ediția ENPS exactă nu mai este disponibilă.' })
+    vi.unstubAllGlobals()
+  })
+
+  it('requests one five-day Plasma edition catalog for the OnAir selector', async () => {
+    const { settingsDir, store } = fixture()
+    const config = store.getSetting('mosMappings') as MosProjectsConfig
+    const projectId = 'edition-range-project'
+    store.setSetting('mosMappings', { ...config, projects: [...config.projects, { id: projectId, name: 'Sport', kind: 'standalone', mode: 'plasma', plasmaPlaylistTitle: 'Sport', mappings: { version: 1, sections: [] } }] })
+    store.setSetting('plasmaConnection', { baseUrl: 'https://plasma.example.test' })
+    mkdirSync(settingsDir, { recursive: true })
+    writeFileSync(path.join(settingsDir, 'lb-portal-receiver.json'), JSON.stringify({ accessKey: 'd'.repeat(64) }))
+    const editions = ['2026-12-12','2026-12-13','2026-12-14','2026-12-15','2026-12-16'].map(date => ({ sourceTitle: 'Sport', date, scheduled: true, playlistId: `playlist-${date}`, workAt: `${date}T19:00:00.000Z` }))
+    const fetchMock = vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+      expect(JSON.parse(String(init?.body))).toEqual({ action: 'catalog-range', from: '2026-12-12', to: '2026-12-16', titles: ['Sport'] })
+      return new Response(JSON.stringify({ editions }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await makeService(settingsDir, store).listPlasmaEditionsRange(projectId, '2026-12-12', '2026-12-16')
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(result.map(item => item.date)).toEqual(['2026-12-12','2026-12-13','2026-12-14','2026-12-15','2026-12-16'])
+    vi.unstubAllGlobals()
+  })
+
+  it('keeps a cached Plasma playlist when the configured server cannot be reached', async () => {
+    const { settingsDir, store } = fixture()
+    const projects = store.getSetting('mosMappings') as MosProjectsConfig
+    const projectId = 'sport-local-id'
+    store.setSetting('mosMappings', {
+      ...projects,
+      projects: [...projects.projects, { id: projectId, name: 'Sport', kind: 'standalone', mode: 'plasma', plasmaPlaylistTitle: 'Sport', mappings: { version: 1, sections: [] } }],
+    })
+    store.setSetting('plasmaConnection', { baseUrl: 'https://plasma.example.test' })
+    await replacePlasmaMosPlaylist(settingsDir, { projectId, snapshot: { playlistId: 'old', playlistTitle: 'Sport', updatedAt: '2026-11-15T09:00:00.000Z', groups: [{ id: 'beta-old', technicalTitle: 'MD 1', items: [] }] } })
+    await selectPlasmaMosPlaylist(settingsDir, projectId, 'old')
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
+
+    const service = makeService(settingsDir, store)
+    const result = await service.preparePlasmaSnapshot(projectId)
+
+    expect(result.snapshot?.sourcePlaylistId).toBe('old')
+    expect(result.error?.code).toBe('PLASMA_UNAVAILABLE')
+    vi.unstubAllGlobals()
+  })
+
+  it('shows a persisted Plasma MOS playlist as ordered Beta groups without requiring CSV configuration', async () => {
+    const { settingsDir, store } = fixture()
+    const config = store.getSetting('mosMappings') as MosProjectsConfig
+    const plasmaProjectId = 'sport-plasma-project'
+    store.setSetting('mosMappings', {
+      ...config,
+      projects: [...config.projects, { id: plasmaProjectId, name: 'Sport', kind: 'standalone', mode: 'plasma', plasmaPlaylistTitle: 'Sport', mappings: { version: 1, sections: [] } }],
+    })
+    await replacePlasmaMosPlaylist(settingsDir, {
+      projectId: plasmaProjectId,
+      snapshot: {
+        playlistId: 'enps-sport', playlistTitle: 'Sport', updatedAt: '2026-11-13T12:00:00.000Z',
+        groups: [
+          { id: 'story-1', technicalTitle: 'MD SPORT 1', items: [
+            { id: 'graphic-2', template: '06_Sport', values: { Titlu: 'Al doilea' }, order: 1 },
+            { id: 'graphic-1', template: '05_Sport', values: { Titlu: 'Meciul de azi' }, order: 0 },
+          ] },
+          { id: 'story-2', technicalTitle: 'MD SPORT 2', items: [{ id: 'graphic-2', template: '06_Sport', values: { Titlu: 'Rezultate' }, order: 0 }] },
+          { id: 'story-3', technicalTitle: 'MD SPORT 3', items: [] },
+        ],
+      },
+    })
+    await selectPlasmaMosPlaylist(settingsDir, plasmaProjectId, 'enps-sport')
+
+    const service = makeService(settingsDir, store)
+    const result = service.getSnapshot(plasmaProjectId)
+
+    expect(result.snapshot).toMatchObject({
+      projectId: plasmaProjectId,
+      source: 'plasma-mos',
+      sourcePlaylistId: 'enps-sport',
+      groups: [
+        { id: 'story-1', name: 'MD SPORT 1', kind: 'beta', plasmaMosItems: [
+          { id: 'graphic-1', template: '05_Sport', values: { Titlu: 'Meciul de azi' }, order: 0 },
+          { id: 'graphic-2', template: '06_Sport', values: { Titlu: 'Al doilea' }, order: 1 },
+        ] },
+        { id: 'story-2', name: 'MD SPORT 2', kind: 'beta', plasmaMosItems: [{ id: 'graphic-2', template: '06_Sport', values: { Titlu: 'Rezultate' }, order: 0 }] },
+        { id: 'story-3', name: 'MD SPORT 3', kind: 'beta', plasmaMosItems: [] },
+      ],
+    })
+    expect(result.error).toBeNull()
+  })
+
   it('isolates project snapshots and keeps the last good snapshot after a bad refresh', async () => {
     const { folder, store } = fixture()
     const service = makeService(path.join(path.dirname(folder), 'settings'), store)

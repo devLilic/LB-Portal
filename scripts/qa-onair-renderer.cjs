@@ -10,6 +10,7 @@ let qaServer = null
 let qaBrowser = null
 const projectOne = { id: 'qa-one', name: 'Telejurnal', kind: 'telejurnal', folderPath: 'C:\\exports\\telejurnal' }
 const projectTwo = { id: 'qa-two', name: 'Retrospectiva săptămânii', kind: 'retrospectiva', folderPath: 'C:\\exports\\retrospectiva' }
+const projectThree = { id: 'qa-sport', name: 'Sport', kind: 'standalone', folderPath: null }
 const snapshot = (project, groupName, loadedAt) => ({
   projectId: project.id,
   folderPath: project.folderPath,
@@ -60,8 +61,9 @@ const snapshot = (project, groupName, loadedAt) => ({
   }],
 })
 
-const mosProject = (projectId, targetTemplate) => ({
-  id: projectId, name: projectId, kind: 'standalone',
+const mosProject = (projectId, targetTemplate, mode = 'csv') => ({
+  id: projectId, name: projectId, kind: 'standalone', mode,
+  ...(mode === 'csv' ? { onAirCsv: { format: 'pa-csv', folderPath: projectId === projectOne.id ? projectOne.folderPath : projectTwo.folderPath } } : { plasmaPlaylistTitle: 'SPORT 19:42-19:52' }),
   mappings: { version: 1, sections: [{ id: 'qa-section', name: 'QA OnAir section', targets: [{ id: 'qa-target', template: targetTemplate }], resumePlayDelayMs: 0, sources: [] }] },
   onAirMappings: [
     { id: 'qa-map-title', kind: 'titles', sourceTemplate: '05_Titlu_Ultima_Ora', sectionId: 'qa-section', fields: [
@@ -104,7 +106,7 @@ async function main() {
   const baseUrl = process.env.LB_PORTAL_QA_URL || `http://127.0.0.1:${address.port}`
   qaBrowser = await chromium.launch({ headless: true, channel: process.env.LB_PORTAL_QA_BROWSER_CHANNEL || 'msedge' })
   const page = await qaBrowser.newPage({ viewport: { width: 1280, height: 900 } })
-  await page.addInitScript(({ first, second, firstSnapshot, secondSnapshot, firstSettings, secondSettings }) => {
+  await page.addInitScript(({ first, second, third, firstSnapshot, secondSnapshot, thirdSnapshot, firstSettings, secondSettings, thirdSettings }) => {
     const config = {
       environment: 'development', appName: 'LB-Portal',
       features: { i18n: true, autoUpdate: false, appProtection: false, licensing: false, database: false, logging: true },
@@ -112,7 +114,7 @@ async function main() {
     }
     window.appApi = { getConfig: () => config }
     window.i18nApi = { getCurrentLanguage: async () => ({ language: 'en' }) }
-    window.settingsApi = { getMosProjects: async () => ({ version: 2, activeProjectId: first.id, projects: [firstSettings, secondSettings] }) }
+    window.settingsApi = { getMosProjects: async () => ({ version: 2, activeProjectId: first.id, projects: [firstSettings, secondSettings, thirdSettings] }) }
     window.lbPortalApi = {
       getInfo: async () => ({ status: 'online', urls: [], accessKey: 'qa-key' }),
       getRequests: async () => [],
@@ -123,29 +125,31 @@ async function main() {
     window.__activeRuntimeProject = first
     const runtimeSnapshot = () => ({
       activeProject: { id: window.__activeRuntimeProject.id, name: window.__activeRuntimeProject.name, kind: window.__activeRuntimeProject.kind },
-      projects: [first, second], connection: { mode: 'simulation', status: 'simulated' },
-      sections: [], operations: [],
+      projects: [first, second, third], connection: { mode: 'simulation', status: 'simulated' },
+      sections: window.__shortcutFixture ? [{ sectionId: 'qa-section', state: 'OFF', busy: false, buffers: [] }] : [], operations: [],
     })
     window.liveBoardApi = {
       onSnapshot: () => () => {},
       getSnapshot: async () => runtimeSnapshot(),
       setActiveProject: async id => {
         window.__onAirCalls.activeProjectChanges++
-        const project = [first, second].find(item => item.id === id)
+        window.__onAirCalls.order.push('activate')
+        const project = [first, second, third].find(item => item.id === id)
         if (!project) return { ok: false, error: { code: 'LIVEBOARD_PROJECT_NOT_FOUND', sectionNames: [] } }
         window.__activeRuntimeProject = project
         return { ok: true, value: runtimeSnapshot() }
       },
     }
-    window.__onAirCalls = { listProjects: 0, snapshots: [], refresh: 0, activeProjectChanges: 0 }
+    window.__onAirCalls = { listProjects: 0, snapshots: [], refresh: 0, plasmaRefresh: 0, activeProjectChanges: 0, order: [] }
     window.__releaseFirstSnapshot = null
     window.__busyResponseOnce = false
     window.__busyResponsesRemaining = 0
     window.onAirApi = {
-      listProjects: async () => { window.__onAirCalls.listProjects++; return [first, second] },
+      listProjects: async () => { window.__onAirCalls.listProjects++; return [first, second, third] },
       chooseFolder: async () => null,
       getSnapshot: async (id) => {
         window.__onAirCalls.snapshots.push(id)
+        if (id === third.id) return { projectId: id, folderPath: null, snapshot: window.__thirdSnapshot, error: null, busy: false }
         if (id === first.id) return new Promise(resolve => { window.__releaseFirstSnapshot = () => resolve({ projectId: id, folderPath: first.folderPath, snapshot: window.__firstSnapshot, error: null, busy: false }) })
         if (id === second.id && window.__busyResponsesRemaining > 0) {
           window.__busyResponsesRemaining--
@@ -155,34 +159,123 @@ async function main() {
       },
       refresh: async (id) => {
         window.__onAirCalls.refresh++
+        window.__onAirCalls.order.push('csv-refresh')
+        if (window.__shortcutFixture) {
+          if (window.__shortcutFail) return { projectId: id, folderPath: second.folderPath, snapshot: window.__secondSnapshot, error: { code: 'READ_FAILED' }, busy: false }
+          const snapshot = structuredClone(window.__secondSnapshot)
+          snapshot.loadedAt = new Date().toISOString()
+          snapshot.groups[1].titles.push({ id: 'new-last-title', source: { file: 'Titles.csv', record: 99, line: 100 }, nr: '99', title: 'Titlu nou QA', supratitle: '', template: '05_Titlu_Ultima_Ora' })
+          return { projectId: id, folderPath: second.folderPath, snapshot, error: null, busy: false }
+        }
         return window.__onAirCalls.refresh === 1
           ? { projectId: id, folderPath: second.folderPath, snapshot: { ...window.__secondSnapshot, loadedAt: '2026-10-21T12:05:00.000Z' }, error: null, busy: false }
           : window.__onAirCalls.refresh === 2
           ? { projectId: id, folderPath: second.folderPath, snapshot: null, error: { code: 'SOURCE_CHANGED' }, busy: false }
           : { projectId: id, folderPath: second.folderPath, snapshot: null, error: { code: 'INVALID_CSV', file: 'Titles.csv', record: 3, detail: 'Quoted header is missing' }, busy: false }
       },
+      playItem: async request => {
+        window.__onAirCalls.played = request
+        return { itemId: request.itemId, kind: request.kind, sourceTemplate: request.sourceTemplate, execution: { status: 'completed' } }
+      },
+      preparePlasmaSnapshot: async id => {
+        window.__onAirCalls.plasmaRefresh++
+        window.__onAirCalls.order.push('plasma-refresh')
+        return { projectId: id, folderPath: null, snapshot: window.__thirdSnapshot, error: null, busy: false }
+      },
     }
     window.__firstSnapshot = firstSnapshot
     window.__secondSnapshot = secondSnapshot
+    window.__thirdSnapshot = thirdSnapshot
   }, {
     first: projectOne,
     second: projectTwo,
     firstSettings: mosProject(projectOne.id, 'QA_Project_One_Template'),
     secondSettings: mosProject(projectTwo.id, 'QA_Project_Two_Template'),
+    third: projectThree,
+    thirdSettings: {
+      ...mosProject(projectThree.id, 'QA_Sport_Template', 'plasma'),
+      mappings: { version: 1, sections: [
+        { id: 'sport-titles', name: 'Titluri', resumePlayDelayMs: 0, targets: [{ id: 'sport-title-target', template: 'LB_Sport_Titlu' }], sources: [{ id: 'sport-title-source', template: '06_Titlu_Sport', exitMode: 'manual-resume', durationSeconds: 6, fields: [] }] },
+        { id: 'sport-persons', name: 'Persoane', resumePlayDelayMs: 0, targets: [{ id: 'sport-person-target', template: 'LB_Sport_Nume' }], sources: [{ id: 'sport-person-source', template: '07_Nume_Sport', exitMode: 'manual-resume', durationSeconds: 6, fields: [] }] },
+      ] },
+    },
     firstSnapshot: snapshot(projectOne, 'Telejurnal only data', '2026-10-21T11:00:00.000Z'),
     secondSnapshot: snapshot(projectTwo, 'Invitați și subiecte de actualitate', '2026-10-21T12:00:00.000Z'),
+    thirdSnapshot: { projectId: projectThree.id, sourcePlaylistId: 'playlist-sport', folderPath: '', loadedAt: '2026-10-21T12:00:00.000Z', source: 'plasma-mos', groups: [{ id: 'sport-story-1', name: 'MD Anglia Croatia', technicalTitle: 'MD Anglia Croatia', kind: 'beta', titles: [], persons: [], locations: [], phones: [], waitTitleLocations: [], plasmaMosItems: [{ id: 'mos-sport-1', template: '06_Titlu_Sport', values: { Supratitlu: 'FOTBAL', Titlu: 'Anglia - Croația' }, order: 0 }, { id: 'mos-sport-2', template: '07_Nume_Sport', values: { Titlu: 'ALEXANDRU CICĂLDĂU', Rol: 'mijlocaș' }, order: 1 }] }] },
   })
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'OnAir', exact: true }).click()
+  await page.locator('.onair-operator-toggle').click()
   const selector = page.getByRole('combobox', { name: 'Active project for incoming Plasma requests' })
   await selector.waitFor({ state: 'visible' })
   await selector.selectOption(projectTwo.id)
-  await page.locator('.onair-group-heading h3').getByText('Invitați și subiecte de actualitate', { exact: true }).waitFor()
+  await page.locator('.onair-operator-toggle').click()
+  await page.getByRole('tab', { name: 'Guests (Studio)' }).waitFor()
+  await page.getByText('Un titlu de test suficient de lung', { exact: false }).waitFor()
   await page.evaluate(() => window.__releaseFirstSnapshot?.())
   await page.waitForTimeout(150)
-  assert.equal(await page.locator('.onair-group-heading h3').getByText('Invitați și subiecte de actualitate', { exact: true }).count(), 1)
+  if (process.env.LB_PORTAL_QA_CSV_SHORTCUT === '1') {
+    await page.evaluate(() => { window.__shortcutFixture = true })
+    await page.locator('.onair-operator-toggle').click()
+    await page.getByRole('button', { name: 'Activate project', exact: true }).click()
+    await page.waitForFunction(() => window.__activeRuntimeProject.id === 'qa-two')
+    await page.locator('.onair-operator-toggle').click()
+    await page.keyboard.press('u')
+    const last = page.locator('[data-onair-item-id="new-last-title"]')
+    await last.waitFor()
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-onair-item-id') === 'new-last-title')
+    assert.equal(await page.getByRole('tab', { name: 'Beta 7' }).getAttribute('aria-selected'), 'true')
+    assert.equal(await page.evaluate(() => window.__onAirCalls.played), undefined, 'refresh must not play')
+    await page.keyboard.press('Space')
+    await page.waitForFunction(() => window.__onAirCalls.played?.itemId === 'new-last-title')
+    await page.keyboard.press('Numpad0')
+    await page.waitForFunction(() => window.__onAirCalls.refresh === 3)
+    await page.waitForFunction(() => document.activeElement?.getAttribute('data-onair-item-id') === 'new-last-title')
+    await page.evaluate(() => { window.__shortcutFail = true })
+    await page.keyboard.press('u')
+    await page.getByRole('alert').waitFor()
+    assert.equal(await page.evaluate(() => window.__onAirCalls.played?.itemId), 'new-last-title')
+    await qaBrowser.close()
+    qaBrowser = null
+    await new Promise(resolve => qaServer.close(resolve))
+    qaServer = null
+    process.stdout.write('CSV keyboard shortcut QA passed.\n')
+    return
+  }
+  if (process.env.LB_PORTAL_QA_TARGETED === '1') {
+    await page.locator('.onair-operator-toggle').click()
+    await page.getByRole('button', { name: 'Activate project', exact: true }).click()
+    await page.waitForFunction(() => window.__activeRuntimeProject.id === 'qa-two')
+    let calls = await page.evaluate(() => ({ ...window.__onAirCalls }))
+    assert.ok(calls.order.indexOf('csv-refresh') >= 0 && calls.order.indexOf('csv-refresh') < calls.order.indexOf('activate'), 'CSV data should refresh before the project becomes active')
+    await selector.selectOption(projectThree.id)
+    await page.locator('.onair-operator-toggle').click()
+    const sportTab = page.getByRole('tab', { name: 'MD Anglia Croatia' })
+    await sportTab.waitFor()
+    assert.equal(await sportTab.getAttribute('title'), 'MD Anglia Croatia', 'Plasma story tabs should show their technical title')
+    assert.equal(await page.locator('.onair-plasma-mos-columns .onair-list-block').count(), 2, 'MOS items should be grouped by their configured mapping sections')
+    await page.getByText('Anglia - Croația', { exact: true }).waitFor()
+    const alignment = await page.locator('.onair-plasma-mos-item').first().evaluate(element => {
+      const copy = element.querySelector('.onair-item-copy').getBoundingClientRect()
+      const actions = element.querySelector('.onair-item-actions').getBoundingClientRect()
+      return Math.abs((copy.top + copy.bottom) / 2 - (actions.top + actions.bottom) / 2)
+    })
+    assert.ok(alignment <= 1, `MOS graphic text and controls should be vertically centered (difference: ${alignment}px)`)
+    await page.locator('.onair-operator-toggle').click()
+    await page.getByRole('button', { name: 'Activate project', exact: true }).click()
+    await page.waitForFunction(() => window.__activeRuntimeProject.id === 'qa-sport')
+    calls = await page.evaluate(() => ({ ...window.__onAirCalls }))
+    assert.ok(calls.order.indexOf('plasma-refresh') >= 0 && calls.order.indexOf('plasma-refresh') < calls.order.lastIndexOf('activate'), 'Plasma data should refresh before the project becomes active')
+    await page.screenshot({ path: path.join(outputDir, 'onair-sport-1280.png'), fullPage: true })
+    await qaBrowser.close()
+    qaBrowser = null
+    await new Promise(resolve => qaServer.close(resolve))
+    qaServer = null
+    process.stdout.write(`Targeted OnAir activation and Sport layout QA passed. Screenshot: ${outputDir}\n`)
+    return
+  }
   assert.equal(await page.getByText('Telejurnal only data', { exact: true }).count(), 0)
-  await page.getByText('3 titles', { exact: true }).waitFor()
+  await page.locator('.onair-title-number').first().waitFor()
   const tabs = page.getByRole('tab')
   assert.equal(await tabs.nth(0).getAttribute('aria-selected'), 'true', 'the invited tab should be selected by default')
   assert.equal(await tabs.nth(0).innerText(), 'Guests (Studio)')
@@ -235,9 +328,23 @@ async function main() {
   assert.equal(counts.refresh, 0, 'opening OnAir must not refresh the CSV export')
   assert.ok(counts.snapshots.includes(projectOne.id) && counts.snapshots.includes(projectTwo.id), 'switching projects should load each memory snapshot')
   assert.equal(counts.activeProjectChanges, 0, 'changing the OnAir project selection alone must not activate a LiveBoard project')
+  await page.locator('.onair-operator-toggle').click()
   await page.getByRole('button', { name: 'Activate project', exact: true }).click()
   await page.getByText('Active in runtime: Retrospectiva săptămânii', { exact: true }).waitFor()
   assert.equal((await page.evaluate(() => window.__onAirCalls.activeProjectChanges)), 1, 'explicit OnAir activation should switch the selected runtime project')
+  assert.equal((await page.evaluate(() => window.__onAirCalls.refresh)), 1, 'activating a CSV project should refresh its export before switching the runtime project')
+  await selector.selectOption(projectThree.id)
+  await page.locator('.onair-operator-toggle').click()
+  await page.getByRole('tab', { name: 'MD Anglia Croatia' }).waitFor()
+  assert.equal(await page.getByRole('tab', { name: 'MD Anglia Croatia' }).getAttribute('title'), 'MD Anglia Croatia', 'Plasma Beta tabs should display the technical story title')
+  assert.equal(await page.locator('.onair-plasma-mos-columns .onair-list-block').count(), 2, 'Plasma MOS items should be grouped by their configured mapping sections')
+  assert.equal(await page.locator('.onair-plasma-mos-columns').getByText('Titluri', { exact: false }).count(), 1)
+  assert.equal(await page.locator('.onair-plasma-mos-columns').getByText('Persoane', { exact: false }).count(), 1)
+  await page.getByText('Anglia - Croația', { exact: true }).waitFor()
+  await page.locator('.onair-operator-toggle').click()
+  await page.getByRole('button', { name: 'Activate project', exact: true }).click()
+  await page.getByText('Active in runtime: Sport', { exact: true }).waitFor()
+  assert.equal((await page.evaluate(() => window.__onAirCalls.plasmaRefresh)), 1, 'activating a Plasma project should fetch its data before switching the runtime project')
 
   for (const width of [640, 1280, 1920]) {
     await page.setViewportSize({ width, height: 1000 })
@@ -250,9 +357,9 @@ async function main() {
   await page.screenshot({ path: path.join(outputDir, 'onair-beta-1280.png'), fullPage: true })
   await page.getByRole('tab', { name: 'Guests (Studio)' }).click()
   await page.evaluate(() => { window.__busyResponsesRemaining = 3 })
-  await page.getByRole('button', { name: 'Console', exact: true }).click()
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('button', { name: 'OnAir', exact: true }).click()
-  await page.locator('.onair-group-heading h3').getByText('Invitați și subiecte de actualitate', { exact: true }).waitFor()
+  await page.getByRole('tab', { name: 'Guests (Studio)' }).waitFor()
   await page.waitForFunction(() => !document.querySelector('.onair-refresh')?.disabled)
   assert.ok((await page.evaluate(() => window.__onAirCalls.snapshots.filter(id => id === 'qa-two').length)) >= 5, 'busy snapshots must be polled until the read becomes idle')
   assert.equal((await page.evaluate(() => window.__onAirCalls.refresh)), 0, 'polling a busy snapshot must not trigger a CSV refresh')

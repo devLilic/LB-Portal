@@ -1,0 +1,77 @@
+.settings-top-nav {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 8px;
+}
+.settings-top-nav button[aria-current] { background: transparent; border-color: transparent; color: #bfd0e6; }
+.settings-top-nav button[aria-current=page] { color: #fff; background: #203c60; border-color: #507fb7; }
+.settings-top-nav button:last-child { margin-left: auto; }
+.settings-project-panel {
+  display: grid;
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  gap: 8px;
+  border: 1px solid var(--settings-border);
+  border-radius: 8px;
+  background: var(--settings-surface);
+}
+.settings-project-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; }
+.settings-project-row > label { flex: 0 1 280px; }
+.settings-project-row > span { margin-bottom: 4px; }
+.settings-project-row > button.danger { margin-left: auto; }
+.settings-project-row:nth-child(2) > label:nth-child(2) { flex-basis: 180px; }
+.settings-project-row:nth-child(2) > label:nth-child(3) { flex: 1 1 300px; max-width: 450px; }
+.settings-project-row:nth-child(2) > label:nth-child(3):not(:last-child) { max-width: 650px; }
+.settings-connections-panel {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+.settings-connections-panel .lb-connection-settings-lock { min-width: 0; padding: 0; margin: 0; border: 0; }
+.settings-connections-panel .lb-connection-settings { margin: 0; min-height: 100%; padding: 16px; }
+.settings-connection-grid { display: grid; gap: 10px; margin: 14px 0; align-items: end; grid-template-columns: minmax(0,450px); }
+.settings-connections-panel .liveboard-connection .settings-connection-grid {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+}
+.settings-sticky-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: #101b2b;
+  box-shadow: 0 -6px 16px #070d1680;
+}
+.settings-sticky-footer > p { display: flex; align-items: center; gap: 8px; margin: 0; }
+.settings-sticky-footer > p::before { content: ''; flex: none; width: 8px; height: 8px; background: #70d39e; border-radius: 50%; }
+.settings-sticky-footer.is-saving > p::before { background: #78b9ff; }
+.settings-sticky-footer.has-error > p::before { background: #ff8989; }
+.settings-sticky-footer.is-dirty > p::before { background: #ffc263; }
+.mos-settings .settings-sticky-footer > button { flex: none; background: #285992; border-color: #598dcc; }
+.mos-settings .settings-issues { display: grid; gap: 0; max-height: 64px; overflow-y: auto; }
+.settings-issues:empty { display: none; }
+.mos-tab-error-count { color: #ffaaaa; font-weight: 700; }
+@media (max-width: 1120px) {
+  .settings-connections-panel { grid-template-columns: minmax(0,1fr); }
+  .settings-project-row > button.danger { margin-left: 0; }
+}
+@media (max-width: 760px) {
+  .settings-connections-panel .liveboard-connection .settings-connection-grid { grid-template-columns: minmax(0,1fr); }
+  .settings-project-row > label { flex-grow: 1; }
+  .mos-settings .settings-sticky-footer { flex-direction: row; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .mos-settings .settings-sticky-footer > button { width: auto; margin-left: auto; }
+  .settings-issues { order: 3; width: 100%; }
+}
+
+/* Keep Save available even when the current panel has only a few controls. */
+.portal-settings > .mos-settings { display: flex; flex-direction: column; }
+.portal-settings > .mos-settings > * { flex: none; }
+.settings-sticky-footer { margin-top: auto; }
+.mos-settings > .mos-edit-lock { padding-bottom: 10px; }
+.portal.portal-settings ~ .update-check-button { top: 14px; bottom: auto; right: 18px; }
+@media (max-width: 450px) {
+  .portal.portal-settings ~ .update-check-button { display: none; }
+}

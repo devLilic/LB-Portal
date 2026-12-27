@@ -73,9 +73,9 @@ Validarea în main verifică numele și identificatorii, referințele către sec
 | Model și validare | `src/shared/settings/mosInteractions.ts` — evenimente, acțiuni, referințe, ordonare, conflicte și autoreferințe. |
 | Proiect și persistență | `src/shared/settings/mosProjects.ts` și settings store — reguli opționale, compatibilitate cu v2 și păstrare la editarea mapărilor plate. |
 | Execuție | `electron/main/liveboard/controller.ts` — evenimente primare, suspendare, revenire și anularea operațiilor întârziate. |
-| Contractul consolei | `src/shared/liveboard/runtime.ts` — stare SUSPENDED, revenire în așteptare și proveniența operațiilor. |
-| Editor și jurnal | `MosMappingsSettings.tsx`, `LiveBoardConsole.tsx`, `MosMappingReport.tsx` — configurare și explicații RO/EN/RU. |
-| Layout | `src/features/mos-mappings/mos-mappings.css`, `src/features/ingress/console.css` — conținut pe lățimea ferestrei și rearanjare pe ecrane înguste. |
+| Contractul runtime | `src/shared/liveboard/runtime.ts` — stare SUSPENDED, revenire în așteptare și proveniența operațiilor. |
+| Editor | `MosMappingsSettings.tsx` — configurare și mesaje RO/EN/RU. |
+| Layout | `src/features/mos-mappings/mos-mappings.css`, `settings-shell.css` — conținut pe lățimea ferestrei și rearanjare pe ecrane înguste. |
 | Pornire Electron | `electron/main/bootstrap/createMainWindow.ts` — maximizare și DevTools dezactivat. |
 | Verificare | Testele unitare de setări/controller și `scripts/qa-liveboard.cjs` — instanță Electron izolată, receiver HTTP real, TCP mock și capturi. |
 | Verificare vizuală fără fereastră | `scripts/qa-renderer-layout.cjs` — rendererul compilat în Chromium headless, cu date fictive și API-uri preload simulate, pentru layout și capturi la 640/1280/1920 px. Nu înlocuiește testul de execuție Electron/TCP. |

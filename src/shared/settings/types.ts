@@ -31,6 +31,10 @@ export interface UiPreferences {
   density: 'comfortable' | 'compact'
 }
 
+export interface PlasmaConnectionSettings {
+  baseUrl: string
+}
+
 export interface AppSettings {
   language: AppLanguage | null
   updatePreferences: UpdatePreferences
@@ -38,6 +42,7 @@ export interface AppSettings {
   uiPreferences: UiPreferences
   mosMappings: MosMappingSettings
   liveBoardConnection: LiveBoardConnectionSettings
+  plasmaConnection: PlasmaConnectionSettings
 }
 
 export type SettingsKey = keyof AppSettings

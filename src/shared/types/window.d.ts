@@ -17,7 +17,7 @@ import type {
   LicensingStatusPayload,
 } from '@/shared/ipc/contracts'
 import type { LicenseEntitlementsResult } from '@/shared/licensing/contracts'
-import type { UpdatePreferences, UiPreferences } from '@/shared/settings/types'
+import type { UpdatePreferences, UiPreferences, PlasmaConnectionSettings } from '@/shared/settings/types'
 import type { MosMappingConfig } from '@/shared/settings/mosMappings'
 import type { MosProjectsConfig } from '@/shared/settings/mosProjects'
 import type { LiveBoardConnectionSettings } from '@/shared/liveboard/connection'
@@ -76,6 +76,8 @@ declare global {
       getLiveBoardConnection: () => Promise<LiveBoardConnectionSettings>
       setLiveBoardConnection: (value: LiveBoardConnectionSettings) => Promise<LiveBoardConnectionSettings>
       trySaveLiveBoardConnection: (value: LiveBoardConnectionSettings) => Promise<SettingsSaveAttempt<LiveBoardConnectionSettings>>
+      getPlasmaConnection: () => Promise<PlasmaConnectionSettings>
+      setPlasmaConnection: (value: PlasmaConnectionSettings) => Promise<PlasmaConnectionSettings>
     }
   }
 }

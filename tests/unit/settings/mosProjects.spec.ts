@@ -15,6 +15,13 @@ function makeIdFactory(){let next=0;return()=>`duplicate-${++next}`}
 const legacy:MosMappingConfig={version:1,sections:[{id:'legacy-section',name:'Old titles',targets:[{id:'t1',template:'OUT-A'}],resumePlayDelayMs:100,sources:[{id:'src',template:'OLD-MOS',exitMode:'manual-resume',durationSeconds:6,fields:[{id:'f',param:'Text',targetFields:{t1:'Text'}}]}]}]}
 
 describe('MOS projects',()=>{
+  it('validates and copies display colors for Plasma templates',()=>{
+    const project={id:'p',name:'Test',kind:'standalone' as const,mode:'plasma' as const,mappings:legacy,plasmaTemplateColors:{'01_Titlu':'#12abef'}}
+    const config={version:2,activeProjectId:'p',projects:[project]}
+    expect(validateMosProjects(config).projects[0]?.plasmaTemplateColors).toEqual(project.plasmaTemplateColors)
+    expect(duplicateMosProject(project,'Copy',makeIdFactory()).plasmaTemplateColors).toEqual(project.plasmaTemplateColors)
+    expect(()=>validateMosProjects({...config,projects:[{...project,plasmaTemplateColors:{bad:'red'}}]})).toThrow(/Invalid Plasma template colors/)
+  })
   it('starts empty and migrates legacy flat sections intact into an editable Plasma project',()=>{
     expect(defaultMosProjects()).toEqual({version:2,activeProjectId:'',projects:[]})
     const config=normalizeMosProjects(legacy)

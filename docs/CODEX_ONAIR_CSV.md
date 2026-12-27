@@ -1,12 +1,67 @@
 # OnAir: importul CSV per proiect
 
+## Reîmprospătare și selectare din tastatură
+
+În OnAir, pentru un proiect CSV cu folder configurat, **U** și **Numpad 0** citesc din nou exporturile folosind același Refresh ca butonul. După o citire reușită, aplicația deschide grupul ultimului titlu din export și îi mută focusul. Ordinea titlurilor urmează înregistrările CSV. Dacă exportul nu conține titluri, este selectat ultimul grafic disponibil din grupurile afișate. Lista goală nu produce o selecție.
+
+**Space** execută acțiunea PLAY/Resume existentă pentru elementul focalizat. U și Numpad 0 nu trimit comenzi LiveBoard. Repetarea automată a tastei este ignorată, iar o eroare de citire nu selectează un element din datele vechi. Cifra 0 din rândul superior își păstrează navigarea după număr. Scurtăturile nu se aplică proiectelor Plasma sau câmpurilor de editare.
+
+Identificarea tastelor și selectarea ultimului titlu sunt verificate în `tests/unit/onair/csvLastGraphic.spec.ts`.
+Proba renderer `LB_PORTAL_QA_CSV_SHORTCUT=1 node scripts/qa-onair-renderer.cjs` verifică U, Numpad 0, focalizarea grupului nou, Space și eroarea de citire cu API-uri simulate. Se rulează după `npx vite build`.
+
+## Focus la selectarea știrii
+
+Comenzile locale pentru un element MOS au o pauză de 1 secundă după prima comandă acceptată. Space și butonul folosesc aceeași pauză per identitate playlist, știre și element. Repetările din interval sunt ignorate, inclusiv repetarea automată a tastei. Alte elemente rămân disponibile. Pauza este verificată în `mosPlaybackCooldown.spec.ts` și în proba Electron.
+
+La click pe o știre, focusul trece la primul element redabil din panoul ei. Space execută acțiunea elementului focalizat. Selectarea știrii nu pornește automat grafica. Verificarea Electron este în `scripts/qa-story-onair-electron.cjs`.
+
+## Activarea proiectului Plasma
+
+Butonul Activează proiectul încarcă mai întâi ediția selectată în selectorul OnAir și apoi activează proiectul. Confirmarea edițiilor istorice și a schimbării cu grafică activă se păstrează. Butonul afișează starea de încărcare până la final. La eroare sau anulare, proiectul activ rămâne neschimbat. Proba Electron este `scripts/qa-project-activation-electron.cjs`.
+
+Activarea așteaptă catalogul dacă încă se citește și selectează automat ediția următoare disponibilă. Dacă nu există una viitoare, poate folosi cea mai recentă ediție disponibilă. Se păstrează selecția făcută explicit de operator și confirmarea edițiilor istorice. O alegere ambiguă sau un catalog indisponibil oprește activarea cu un mesaj. Testele acoperă selecția și așteptarea în Electron.
+
+## Suspendarea elementelor MOS din Plasma
+
+Pentru burtierele de persoană, OnAir afișează numele și funcția împreună, cu virgula între ele, iar replica dedesubt. Valorile separate și câmpul combinat au aceeași prezentare. Rândul se poate înălța când textul necesită mai mult spațiu. Testele de prezentare și proba Electron verifică ambele forme.
+
+OnAir afișează elementul suspendat cu bordură și eticheta galbenă SUSPENDAT, folosind identitatea salvată la suspendare, template-ul și valorile mapate. La restaurare revine marcajul PLAY. Elementele identice din alte știri rămân nemarcate. Proiecția locală a controllerului expune separat identitatea suspendată; răspunsul HTTP rămâne neschimbat. Verificările sunt în `plasmaMosOnAir.spec.ts`, `interactionsEvents.spec.ts` și `qa-story-onair-electron.cjs`.
+
+PLAY/RESUME din Plasma transmite și identitatea comună a elementului. Contractul HTTP este descris în [Plasma Ingress](CODEX_PLASMA_INGRESS_CONTRACT.md#shared-mos-playback-identity).
+
+## Identitatea graficii MOS active
+
+PLAY local asociază secțiunii identitatea `playlistId`, `groupId`, `itemId`, din snapshotul validat în Electron main. Proiectul activ delimitează identitatea. Marcajele verifică identitatea și valorile active. RESUME local verifică și valorile, iar RESUME din Plasma verifică identitatea și template-ul. Un element identic din altă știre nu este considerat activ. Suspendarea păstrează identitatea pentru restaurare, iar oprirea sau expirarea o elimină. PLAY pe un alt element identic îl înlocuiește explicit. Metadatele circulă între Plasma și LB-Portal în HTTP și nu se trimit către LiveBoard. Verificări în `registeredPlayback.spec.ts`, `plasmaMosOnAir.spec.ts` și `interactionsEvents.spec.ts`.
+
+În lista MOS Plasma, butonul graficii active retrage explicit elementul din LiveBoard și revine la PLAY după confirmarea stării OFF. Operatorul poate retrage și o grafică cu durată automată. Controllerul verifică identitatea, template-ul și valorile active înainte de retragere. Știrile cu grafică activă sunt colorate în roșu în lista laterală.
+
+## Secvența MOS Plasma și oprirea graficii
+
+Pentru Plasma, fiecare știre afișează o singură coloană în ordinea workspace-ului Plasma. `kind: vox` este un marcaj fără PLAY; `snippet` afișează primele șapte cuvinte disponibile ale intervenției. Reîncarcă MOS pentru a actualiza snapshoturile vechi. Culorile configurate per template în Setări identifică vizual tipul și nu schimbă maparea sau execuția.
+
+Oprește toate rămâne disponibil când proiectul LiveBoard activ are secțiuni pornite, suspendate sau cu stare incertă, chiar dacă este selectat alt playlist sau proiect. Confirmarea indică proiectul activ; oprirea se trimite acelui proiect prin controllerul existent, fără restaurările automate.
+
 ## Rol și sursă
 
-OnAir este zona de lucru pentru operatori, alături de Consolă și Setări. Selectorul unic din bara OnAir alege proiectul ale cărui CSV-uri sunt consultate și proiectul care poate fi activat pentru execuție. Alegerea nu schimbă singură proiectul activ; operatorul apasă explicit „Activează proiectul”. Activarea nu trimite comenzi LiveBoard.
+OnAir este zona de lucru pentru operatori, alături de Consolă și Setări. Selectorul unic din bara OnAir alege proiectul ale cărui CSV-uri sunt consultate și proiectul care poate fi activat pentru execuție. Alegerea nu schimbă singură proiectul activ; operatorul apasă explicit „Activează proiectul”. Pentru un proiect CSV cu sursă configurată, activarea declanșează Refresh și continuă numai după încărcarea validă a exporturilor. Proiectele fără sursă CSV configurată păstrează activarea normală. Refresh-ul și activarea nu trimit comenzi LiveBoard.
 
 În Setări, proiectul salvează opțional folderul `onAirCsv.folderPath`. Pentru fiecare secțiune se poate alege o categorie grafică, un fișier CSV detectat în acel folder și coloana detectată care furnizează fiecare câmp semantic al categoriei. Antetele sunt citite în Electron main; UI nu cere tastarea numelor de coloane. Secțiunile fără sursă CSV sunt permise. Aplicația citește numai fișierele selectate de secțiuni și deduplică citirea când același fișier este folosit de mai multe secțiuni. Numele fișierelor și antetele nu sunt impuse de aplicație. Salvarea configurației nu citește fișierele; Refresh în OnAir le citește. Ștergerea folderului dezactivează sursa. Configurațiile v2 vechi fără sursă per secțiune rămân valide, însă nu mai declanșează citirea exporturilor până când secțiunile sunt configurate.
 
 Grupurile sunt prezentate în taburi. „Invitați (Platou)” este primul și selectat inițial; apoi urmează beta-urile în ordinea exportului. Dacă exportul nu are grup de invitați, interfața păstrează un tab gol pentru platou, fără să inventeze înregistrări în snapshot. Alegerea manuală a unui beta se păstrează la Refresh dacă grupul continuă să existe. Supratitlul este afișat deasupra titlului.
+
+## Playlisturi MOS primite din Plasma
+
+OnAir listează într-un singur selector edițiile disponibile din ultimele trei zile, azi și mâine. Electron main cere un catalog combinat pentru intervalul de cinci zile; Plasma face o singură citire server-to-server din ENPS și o unește cu playlisturile locale. Fiecare opțiune arată data, ora și titlul. La deschiderea OnAir sau schimbarea proiectului, LB-Portal preselectează ediția disponibilă cu ora cea mai apropiată care urmează momentului curent în fusul Europe/Chișinău; nu o încarcă automat. La reîmprospătarea catalogului, selecția manuală se păstrează dacă ediția încă există. Edițiile locale au `playlistId`, iar cele neimportate au un `selectionId` SHA-256 opac derivat din identitatea ENPS. „Încarcă MOS” cere confirmare pentru o ediție istorică și aplică numai alegerea exactă. Plasma verifică titlul, data și identitatea; un element lipsă sau nepotrivit nu este înlocuit cu alt playlist. Câmpurile MOS sunt normalizate ca obiecte, inclusiv hărțile goale care pot veni serializate ca `[]` din PHP. Reîmprospătarea playlistului urmărește ediția încărcată chiar dacă selectorul indică altă ediție. Fiecare proiect permite mai multe titluri ENPS, iar adresa serverului Plasma se configurează global în Setări. Electron main autentifică cererea cu cheia locală LB-Portal și persistă răspunsul după ID-ul intern local al proiectului și playlist; hash-ul de selecție este tranzitoriu și nu este păstrat. Plasma nu primește ID-ul intern și nu mai împinge playlisturi din paginile lor. Importul și refresh-ul nu execută comenzi LiveBoard.
+
+Pentru mai multe titluri se încarcă mai întâi ediția. La activare, LB-Portal actualizează automat exportul CSV sau snapshotul Plasma înainte să schimbe proiectul activ; pentru proiectele CSV fără sursă configurată nu există date de reîmprospătat. Dacă refresh-ul unei surse configurate eșuează, activarea se oprește și eroarea este afișată.
+
+Pentru playlistul selectat, fiecare știre apare cu titlul tehnic în lista verticală din stânga, iar obiectele MOS sunt păstrate în ordinea Plasma și grupate în coloane după secțiunea MOS configurată care conține template-ul sursă. Elementele fără mapare apar în categoria „Alte elemente MOS”. Acest mod nu creează tabul sintetic „Invitați (Platou)”. Butonul PLAY este explicit pentru fiecare obiect. Rendererul transmite doar identificatorii și acțiunea; Electron main recitește obiectul validat, verifică proiectul activ și maparea MOS salvată, apoi folosește controllerul existent. Cererea de date către Plasma nu execută comenzi și precedă activarea explicită în LiveBoard. Transportul real către LiveBoard rămâne TCP LBControl. Detaliile payloadului sunt în [contractul ingress Plasma](CODEX_PLASMA_INGRESS_CONTRACT.md#http-contract).
+
+Știrile fără grafică rămân vizibile cu avertizare galbenă. Titlurile numerotate, supratitlurile, numele și funcțiile au prezentarea din proiectele CSV. Formatarea păstrează valorile MOS originale pentru PLAY.
+
+Verificarea contractului Plasma → OnAir: 41 teste unitare LB-Portal și `npx tsc --noEmit` au trecut. Bundling-ul TypeScript/Vite pentru renderer, main și preload a trecut; `electron-builder` nu a putut descărca o dependență de pe `github.com` în acest mediu. Testele Laravel ale endpointului au fost adăugate, dar checkout-ul Plasma verificat nu conține `vendor/autoload.php`, astfel PHPUnit nu a putut porni; fișierele PHP noi trec `php -l`. Verificările folosesc date și răspunsuri locale simulate; nu demonstrează conectivitate ENPS sau output LiveBoard real.
+
+Verificarea OnAir din 15 noiembrie 2026: **20 teste unitare, `npx tsc --noEmit`, build Vite și QA Playwright focalizat — PASS**. QA-ul confirmă ordinea refresh CSV → activare, refresh Plasma → activare, titlul tehnic pe tab, gruparea MOS după secțiunile mapate și alinierea verticală a textului cu template-ul/PLAY. Se rulează cu `LB_PORTAL_QA_BROWSER_CHANNEL=chrome` și `LB_PORTAL_QA_TARGETED=1` înaintea `node scripts/qa-onair-renderer.cjs`. Captura de verificare este `node_modules/.cache/onair-qa/onair-sport-1280.png`; datele sunt fictive, fără conectare ENPS sau LiveBoard real.
 
 Titlurile au o coloană comună pentru numărul `Nr` și un bloc de text cu supratitlul deasupra titlului, ambele aliniate la aceeași margine stângă. Numărul este afișat o singură dată pentru întregul set, exact cum vine din CSV, inclusiv zerourile inițiale, într-un chenar cu colțuri rotunjite întins pe întreaga înălțime a blocului de text. Cifra este centrată în chenar; lipsa numărului nu este înlocuită cu poziția din listă și nu afișează un chenar gol.
 
@@ -60,7 +115,7 @@ PLAY folosește destinațiile A/B, câmpurile, propagarea datelor și întârzie
 
 Template-ul trebuie furnizat de coloana `Template` pentru categoria respectivă. Nu există template implicit de proiect pentru locații sau intervenții telefonice.
 
-OnAir nu produce cereri HTTP către Plasma. Din selectorul unic OnAir se poate activa explicit orice proiect creat sau importat; schimbarea selecției singură nu activează proiectul. Dacă nu există niciun proiect activ, acțiunile de execuție așteaptă activarea unuia. Activarea folosește verificările runtime existente și nu trimite comenzi LiveBoard. Pentru PLAY/RESUME explicit, proiectul selectat în OnAir trebuie să fie și proiectul activ în LiveBoard. Butonul fiecărui element trimite către Electron main doar ID-ul proiectului, tipul/template-ul și valorile CSV, iar main revalidează maparea salvată și execută prin coada și controllerul LiveBoard existente, cu A/B, pauzele și regulile de durată configurate. În modul simulare comenzile nu folosesc socket; în modul TCP sunt trimise prin LBControl. Câmpurile destinație nu sunt acceptate de la renderer. Resume este permis numai pentru grafica acelui element, identificată prin template și valorile bufferului activ. Dacă în secțiune este activ alt element, PLAY rămâne disponibil pentru trecerea la destinația A/B următoare. Fiecare mapare OnAir își salvează separat modul de ieșire manual sau prin durată de template și durata. Ieșirea automată nu poate fi închisă manual din butonul OnAir. Contractul HTTP Plasma, autentificarea și CORS nu se schimbă. Nu se introduce OSCon/OSC.
+În modul CSV, OnAir nu produce cereri HTTP către Plasma. Din selectorul unic OnAir se poate activa explicit orice proiect creat sau importat; schimbarea selecției singură nu activează proiectul. Dacă nu există niciun proiect activ, acțiunile de execuție așteaptă activarea unuia. Activarea recitește sursa CSV configurată înainte de schimbarea proiectului activ și nu trimite comenzi LiveBoard. Pentru PLAY/RESUME explicit, proiectul selectat în OnAir trebuie să fie și proiectul activ în LiveBoard. Butonul fiecărui element trimite către Electron main doar ID-ul proiectului, tipul/template-ul și valorile CSV, iar main revalidează maparea salvată și execută prin coada și controllerul LiveBoard existente, cu A/B, pauzele și regulile de durată configurate. În modul simulare comenzile nu folosesc socket; în modul TCP sunt trimise prin LBControl. Câmpurile destinație nu sunt acceptate de la renderer. Resume este permis numai pentru grafica acelui element, identificată prin template și valorile bufferului activ. Dacă în secțiune este activ alt element, PLAY rămâne disponibil pentru trecerea la destinația A/B următoare. Fiecare mapare OnAir își salvează separat modul de ieșire manual sau prin durată de template și durata. Ieșirea automată nu poate fi închisă manual din butonul OnAir. Contractul HTTP Plasma, autentificarea și CORS nu se schimbă. Nu se introduce OSCon/OSC.
 
 ## Verificare
 

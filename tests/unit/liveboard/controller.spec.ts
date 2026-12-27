@@ -18,6 +18,23 @@ async function executeWithFakeTimers(controller:LiveBoardController,request:Para
 }
 
 describe('LiveBoard controller',()=>{
+  it('keeps the original MOS identity on an identical external no-op and replaces it for another local item',async()=>{
+    const c=new LiveBoardController(connection,mapping)
+    const params={Title:'same',strap:'same'}
+    const first={playlistId:'p',groupId:'story-1',itemId:'title'}
+    const second={...first,groupId:'story-2'}
+    try{
+      expect((await c.execute({requestId:'first',template:'MOS',params,plasmaMosSource:first})).status).toBe('completed')
+      expect(c.getPlasmaPlaybackSnapshot()).toMatchObject({identityVersion:1,sections:[{sectionId:'s',state:'ON_A',plasmaMosSource:first,sourceTemplate:'MOS'}]})
+      expect((await c.execute({requestId:'external',template:'MOS',params})).status).toBe('noop')
+      expect(c.snapshot.sections[0]?.plasmaMosSource).toEqual(first)
+      expect((await c.execute({requestId:'second',template:'MOS',params,plasmaMosSource:second})).status).toBe('completed')
+      expect(c.snapshot.sections[0]?.plasmaMosSource).toEqual(second)
+      expect(c.getPlasmaPlaybackSnapshot().sections[0]).toMatchObject({plasmaMosSource:second,sourceTemplate:'MOS'})
+      await c.takeOut('s')
+      expect(c.getPlasmaPlaybackSnapshot().sections[0]).not.toHaveProperty('plasmaMosSource')
+    }finally{c.dispose()}
+  })
   it('reports the six-second simulated automatic duration and zero after local expiry',async()=>{
     vi.useFakeTimers()
     const timedMapping:MosMappingConfig={...mapping,sections:mapping.sections.map(section=>({...section,sources:section.sources.map(source=>({...source,exitMode:'template-duration' as const,durationSeconds:6}))}))}

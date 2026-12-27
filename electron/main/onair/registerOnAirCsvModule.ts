@@ -46,6 +46,30 @@ export function registerOnAirCsvModule(context: MainModuleContext) {
     validateSender(event, context)
     return service.refresh(validateProjectId(projectId))
   })
+  ipcMain.handle(onAirInvokeChannels.preparePlasmaSnapshot, (event, projectId: unknown, selection?: unknown) => {
+    validateSender(event, context)
+    return service.preparePlasmaSnapshot(validateProjectId(projectId), validatePlasmaSelection(selection))
+  })
+  ipcMain.handle(onAirInvokeChannels.listPlasmaEditions, (event, projectId: unknown, date: unknown, titles?: unknown) => {
+    validateSender(event, context)
+    if (typeof date !== 'string') throw new Error('Invalid edition date.')
+    if (titles !== undefined && (!Array.isArray(titles) || titles.some(title => typeof title !== 'string'))) throw new Error('Invalid title list.')
+    return service.listPlasmaEditions(validateProjectId(projectId), date, titles as string[] | undefined)
+  })
+  ipcMain.handle(onAirInvokeChannels.listPlasmaEditionsRange, (event, projectId: unknown, fromDate: unknown, toDate: unknown, titles?: unknown) => {
+    validateSender(event, context)
+    if (typeof fromDate !== 'string' || typeof toDate !== 'string') throw new Error('Invalid edition date range.')
+    if (titles !== undefined && (!Array.isArray(titles) || titles.some(title => typeof title !== 'string'))) throw new Error('Invalid title list.')
+    return service.listPlasmaEditionsRange(validateProjectId(projectId), fromDate, toDate, titles as string[] | undefined)
+  })
+}
+
+function validatePlasmaSelection(value: unknown): { sourceTitle: string; date: string; playlistId?: string; selectionId?: string } | undefined {
+  if (value === undefined) return undefined
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid Plasma edition selection.')
+  const selection = value as Record<string, unknown>
+  if (typeof selection.sourceTitle !== 'string' || !selection.sourceTitle.trim() || selection.sourceTitle.length > 200 || typeof selection.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(selection.date) || (selection.playlistId !== undefined && (typeof selection.playlistId !== 'string' || !selection.playlistId || selection.playlistId.length > 200)) || (selection.selectionId !== undefined && (typeof selection.selectionId !== 'string' || !/^[a-f0-9]{64}$/i.test(selection.selectionId)))) throw new Error('Invalid Plasma edition selection.')
+  return { sourceTitle: selection.sourceTitle, date: selection.date, ...(selection.playlistId === undefined ? {} : { playlistId: selection.playlistId }), ...(selection.selectionId === undefined ? {} : { selectionId: selection.selectionId }) }
 }
 
 function validateFolderPath(value: unknown): string {

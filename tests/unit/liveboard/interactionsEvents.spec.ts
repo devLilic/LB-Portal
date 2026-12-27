@@ -28,6 +28,43 @@ async function execute(controller: LiveBoardController, request: Parameters<Live
 afterEach(() => vi.useRealTimers())
 
 describe('LiveBoard interaction events and preflight', () => {
+  it('restores the exact local MOS identity after a temporary suspension',async()=>{
+    vi.useFakeTimers()
+    const title=section('title','Title','Title-1',[source('title-source','title-mos')])
+    const name=section('name','Name','Name-1',[source('name-source','name-mos','template-duration',1)])
+    const rule:MosInteractionRule={id:'suspend',name:'Suspend title',enabled:true,triggerSectionId:'name',event:'before-play',actions:[{id:'suspend-action',kind:'suspend',sectionId:'title',delayMs:0,restoreOn:'auto-exit'}]}
+    const controller=new LiveBoardController(connection,projects([title,name],[rule]))
+    const identity={playlistId:'playlist',groupId:'story',itemId:'title-item'}
+    try{
+      await execute(controller,{requestId:'title',template:'title-mos',plasmaMosSource:identity})
+      expect(controller.snapshot.sections.find(s=>s.sectionId==='title')?.plasmaMosSource).toEqual(identity)
+      await execute(controller,{requestId:'name',template:'name-mos'})
+      expect(controller.snapshot.sections.find(s=>s.sectionId==='title')?.plasmaMosSource).toBeNull()
+      expect(controller.snapshot.sections.find(s=>s.sectionId==='title')).toMatchObject({state:'SUSPENDED',suspendedPlasmaMosSource:identity,sourceTemplate:'title-mos'})
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(controller.snapshot.sections.find(s=>s.sectionId==='title')).toMatchObject({state:'ON_SINGLE',plasmaMosSource:identity})
+      expect(controller.snapshot.sections.find(s=>s.sectionId==='title')?.suspendedPlasmaMosSource).toBeNull()
+      await controller.stop('title')
+      expect(controller.snapshot.sections.find(s=>s.sectionId==='title')?.plasmaMosSource).toBeNull()
+    }finally{controller.dispose()}
+  })
+  it('reports the previous Plasma instance as off when a rule resumes another section', async () => {
+    const title = section('title', 'Title', 'Title-1', [source('title-source', 'title-mos')])
+    const name = section('name', 'Name', 'Name-1', [source('name-source', 'name-mos')])
+    const rule: MosInteractionRule = {id: 'resume-title', name: 'Resume title', enabled: true, triggerSectionId: 'name', event: 'before-play', actions: [{id: 'resume-title-action', kind: 'resume', sectionId: 'title', delayMs: 0}]}
+    const controller = new LiveBoardController(connection, projects([title, name], [rule]))
+    try {
+      await execute(controller, {requestId: 'title-play', template: 'title-mos'})
+      const titleInstance = controller.getPlasmaPlaybackSnapshot('title-play').requestInstanceId
+      expect(titleInstance).toBeTruthy()
+      await execute(controller, {requestId: 'name-play', template: 'name-mos'})
+      const snapshot = controller.getPlasmaPlaybackSnapshot('name-play')
+      expect(snapshot.sections.find(item => item.sectionId === 'title')).toMatchObject({state: 'OFF', instanceId: null})
+      expect(snapshot.sections.find(item => item.sectionId === 'name')).toMatchObject({state: 'ON_SINGLE', instanceId: snapshot.requestInstanceId})
+      expect(snapshot.requestInstanceId).toBeTruthy()
+    } finally { controller.dispose() }
+  })
+
   it('runs an after-resume interaction PLAY against its configured static destination', async () => {
     const origin = section('origin', 'Origin', 'Origin-1', [source('origin-source', 'origin-mos')])
     const destination = section('destination', 'Destination', 'Static-Destination', [source('destination-source', 'destination-mos')])
@@ -61,6 +98,40 @@ describe('LiveBoard interaction events and preflight', () => {
       await execute(controller, { requestId: 'source-play', template: 'source-mos' })
       expect(controller.snapshot.sections.find(item => item.sectionId === 'title')?.state).toBe('SUSPENDED')
       expect(() => guardLiveBoardSetting('mosMappings', changed)).toThrowError(expect.objectContaining<Partial<LiveBoardSettingsGuardError>>({ code: 'MOS_MAPPINGS_ACTIVE', sectionNames: ['Title', 'Source'] }))
+    } finally { controller.dispose() }
+  })
+
+  it('shows the active overlay graphic, then restores the suspended graphic in the dev preview', async () => {
+    vi.useFakeTimers()
+    const title = section('title', 'Title', 'Title-1', [source('title-source', 'title-mos', 'manual-resume', 6, [{ id: 'title-field', param: 'value', targetFields: { 'title-target': 'Title' } }])])
+    const name = section('name', 'Name', 'Name-1', [source('name-source', 'name-mos', 'template-duration', 1, [{ id: 'name-field', param: 'value', targetFields: { 'name-target': 'Name' } }])])
+    const rule: MosInteractionRule = { id: 'suspend-title-for-name', name: 'Suspend title for name', enabled: true, triggerSectionId: 'name', event: 'before-play', actions: [{ id: 'suspend-title-action', kind: 'suspend', sectionId: 'title', delayMs: 0, restoreOn: 'auto-exit' }] }
+    const previews: Array<{ template: string; fields: Array<{ name: string; value: string }> } | null> = []
+    const controller = new LiveBoardController(connection, projects([title, name], [rule]), () => undefined, preview => previews.push(preview && ({ template: preview.template, fields: preview.fields })))
+    try {
+      const titleSource = {playlistId: 'p', groupId: 'story', itemId: 'title'}
+      const nameSource = {...titleSource, itemId: 'name'}
+      await execute(controller, { requestId: 'title-active', template: 'title-mos', params: { value: 'Titlu activ' }, plasmaMosSource: titleSource })
+      const titleInstance = controller.getPlasmaPlaybackSnapshot('title-active').requestInstanceId
+      expect(titleInstance).toBeTruthy()
+      expect(controller.getPlasmaPlaybackSnapshot().sections.find(item => item.sectionId === 'title')).toMatchObject({state: 'ON_SINGLE', instanceId: titleInstance})
+      expect(previews.at(-1)).toMatchObject({ template: 'Title-1', fields: [{ name: 'Title', value: 'Titlu activ' }] })
+
+      await execute(controller, { requestId: 'name-overlay', template: 'name-mos', params: { value: 'Nume activ' }, plasmaMosSource: nameSource })
+      const overlay = controller.getPlasmaPlaybackSnapshot('name-overlay')
+      expect(overlay.requestInstanceId).toBeTruthy()
+      expect(overlay.sections.find(item => item.sectionId === 'title')).toMatchObject({state: 'SUSPENDED', instanceId: titleInstance})
+      expect(overlay.sections.find(item => item.sectionId === 'title')).not.toHaveProperty('plasmaMosSource')
+      expect(overlay.sections.find(item => item.sectionId === 'name')).toMatchObject({state: 'ON_SINGLE', instanceId: overlay.requestInstanceId, plasmaMosSource: nameSource})
+      expect(previews.at(-1)).toMatchObject({ template: 'Name-1', fields: [{ name: 'Name', value: 'Nume activ' }] })
+
+      await vi.advanceTimersByTimeAsync(1000)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(controller.snapshot.sections.find(item => item.sectionId === 'name')?.state).toBe('OFF')
+      expect(controller.snapshot.sections.find(item => item.sectionId === 'title')?.state).toBe('ON_SINGLE')
+      expect(controller.getPlasmaPlaybackSnapshot().sections.find(item => item.sectionId === 'title')).toMatchObject({state: 'ON_SINGLE', instanceId: titleInstance, plasmaMosSource: titleSource})
+      expect(controller.getPlasmaPlaybackSnapshot().sections.find(item => item.sectionId === 'name')).toMatchObject({state: 'OFF', instanceId: null})
+      expect(previews.at(-1)).toMatchObject({ template: 'Title-1', fields: [{ name: 'Title', value: 'Titlu activ' }] })
     } finally { controller.dispose() }
   })
 

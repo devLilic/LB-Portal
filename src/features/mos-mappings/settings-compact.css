@@ -1,0 +1,92 @@
+/* Scope the compact density to Settings, including the controls inside tables. */
+.portal-settings > .mos-settings {
+  --settings-control-height: 34px;
+  font-size: 13px;
+  padding-bottom: 0;
+  scroll-padding-block: 12px 76px;
+  scrollbar-color: #3a526d #0b1421;
+  scrollbar-width: thin;
+}
+.mos-settings label { gap: 4px; }
+.mos-settings input:not([type=checkbox]), .mos-settings select {
+  height: var(--settings-control-height);
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color-scheme: dark;
+}
+.mos-settings input[type=checkbox] { width: 16px; height: 16px; min-height: 0; accent-color: #75aff4; }
+.mos-settings button:where(:not(.mos-section-order button)) {
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  line-height: 1.35;
+}
+.mos-settings .mos-editor-tabs { flex-wrap: wrap; margin-bottom: 10px; padding: 3px; }
+.mos-settings .mos-editor-tabs button { padding-inline: 13px; }
+.mos-settings :is(.mos-panel,.mos-sections) { padding: 10px 12px; border-radius: 8px; }
+.mos-settings .mos-layout { gap: 12px; padding: 0; }
+.mos-settings .mos-section-name-row { margin: 0 0 8px; flex-flow: row wrap; align-items: end; }
+.mos-settings .mos-section-name-row label { flex: 0 1 280px; }
+.mos-settings .mos-section-head { gap: 6px; }
+.mos-settings .mos-section-item { padding-inline: 7px; }
+.mos-settings .mos-section-row { align-items: center; }
+.mos-settings .mos-validation { margin: 4px 0; font-size: 12px; }
+.mos-settings .mos-step-top-grid { gap: 10px; margin: 8px 0 10px; max-width: 1180px; }
+.mos-config-step-identity > .mos-step-title, .mos-editor > .mos-step-title { display: none; }
+.mos-settings .mos-config-step-timing { padding: 10px 12px; border: 1px solid var(--settings-border); border-radius: 8px; background: var(--settings-surface); }
+.mos-settings .mos-timing-panel { padding: 0; border: 0; box-shadow: none; }
+.mos-settings .mos-config-step-timing .mos-step-title, .mos-settings .mos-destination-panel .mos-panel-title {
+  min-height: 34px; margin: 0 0 5px;
+}
+.mos-settings .mos-target-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,235px),340px)); }
+.mos-settings .mos-timing-grid { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.mos-settings .mos-timing-field select { max-width: 150px; }
+.mos-settings .mos-target { grid-template-columns: minmax(0,1fr) 34px; gap: 5px; }
+.mos-settings :is(.mos-target,.mos-map-table) button { width: 34px; padding: 0; font-size: 17px; }
+@container mos-editor (min-width: 540px) {
+  .mos-settings .mos-target-grid { grid-template-columns: repeat(2,minmax(0,340px)); }
+}
+@container mos-editor (min-width: 945px) {
+  .mos-settings .mos-step-top-grid { grid-template-columns: minmax(0,720px) 390px; align-items: stretch; }
+}
+.mos-editor > .mos-panel, .mos-settings .mos-static-graphics { max-width: 1120px; margin: 0; }
+.mos-settings .mos-panel-title { margin-bottom: 6px; }
+.mos-settings .mos-source { background: transparent; margin: 0; padding: 4px 0 0; border: 0; box-shadow: none; }
+.mos-settings .mos-source + .mos-source { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--settings-border); border-radius: 0; }
+.mos-settings .mos-source > header, .mos-settings .mos-source-options {
+  display: flex; flex-wrap: wrap; align-items: end; justify-content: flex-start; gap: 10px; margin: 0 0 6px;
+}
+.mos-settings .mos-source > header > label { flex: 0 1 300px; }
+.mos-settings .mos-source > header > button { margin-left: auto; }
+.mos-settings .mos-source > header .mos-source-options { margin: 0; }
+.mos-settings .mos-source-options label { flex: 0 1 230px; width: 230px; max-width: 100%; min-width: 0; }
+.mos-settings .mos-source-options label:has(input[type=number]) { flex-basis: 115px; width: 115px; }
+.mos-settings .mos-map-table-wrap { margin: 6px 0; }
+.mos-settings .mos-map-table :is(th,td) { padding: 3px 5px; overflow-wrap: anywhere; }
+.mos-settings .mos-map-table :is(th,td):first-child { padding-left: 0; }
+.mos-settings .mos-map-table :is(th,td):last-child { min-width: 39px; width: 39px; padding-right: 0; }
+.mos-settings button.secondary { margin-top: 2px; justify-self: start; }
+.mos-settings .mos-csv-section-source { grid-template-columns: minmax(0,220px) minmax(0,1fr); }
+.mos-settings .mos-csv-section-source > label:nth-child(2) { max-width: 360px; }
+.mos-settings .mos-csv-column-grid label { max-width: 220px; }
+.mos-settings .mos-columns-title { grid-column: 1/-1; }
+.mos-settings .mos-csv-column-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,160px),1fr)); max-width: 910px; }
+.mos-settings .onair-mapping-card > label, .mos-settings .onair-mapping-add > label { max-width: 350px; }
+.mos-settings .onair-mapping-card { max-width: 1120px; grid-template-columns: minmax(0,1fr); gap: 8px; }
+.mos-settings .onair-mapping-choice.active { background: #203c60; border-color: #507fb7; }
+.mos-settings .onair-mappings-empty { margin: 0; padding: 8px 12px; }
+.mos-settings .onair-field-row label { display: grid; }
+.mos-settings .onair-field-row.has-second-source > label:nth-child(3) input { max-width: 95px; }
+@media (min-width: 761px) {
+  .mos-settings .mos-layout { grid-template-columns: clamp(230px,18vw,285px) minmax(0,1fr); }
+  .mos-settings .mos-sections { max-height: calc(100dvh - 160px); overflow-y: auto; }
+}
+@media (max-width: 760px) {
+  .mos-settings .mos-sections > .mos-section-row:last-child { display: flex; }
+  .mos-settings .mos-sections { max-height: 210px; overflow-y: auto; }
+}
+@media (max-width: 520px) {
+  .mos-settings .mos-csv-section-source { grid-template-columns: minmax(0,1fr); }
+}

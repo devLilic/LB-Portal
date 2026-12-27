@@ -49,6 +49,7 @@ const defaultSettings: AppSettings = {
   },
   mosMappings: defaultMosProjects(),
   liveBoardConnection: defaultLiveBoardConnection,
+  plasmaConnection: { baseUrl: '' },
 }
 
 export function createSettingsStore(storageDir: string): SettingsStore {
@@ -62,10 +63,12 @@ export function createSettingsStore(storageDir: string): SettingsStore {
       const value = readSettings(filePath, key === 'mosMappings' || key === 'liveBoardConnection')[key]
       if (key === 'mosMappings') return normalizeMosProjects(value) as AppSettings[typeof key]
       if (key === 'liveBoardConnection') return validateLiveBoardConnection(value) as AppSettings[typeof key]
+      if (key === 'plasmaConnection') return validatePlasmaConnection(value) as AppSettings[typeof key]
       return value
     },
     setSetting(key, value) {
       if (key === 'liveBoardConnection') value = validateLiveBoardConnection(value) as AppSettings[typeof key]
+      if (key === 'plasmaConnection') value = validatePlasmaConnection(value) as AppSettings[typeof key]
       const settings = readSettings(filePath, key === 'mosMappings' || key === 'liveBoardConnection')
       if (key === 'mosMappings') {
         const current = normalizeMosProjects(settings.mosMappings)
@@ -123,11 +126,25 @@ function readSettings(filePath: string, strict = false): AppSettings {
       // Keep invalid raw mapping data intact so unrelated settings remain usable.
       mosMappings: (parsed.mosMappings === undefined ? defaultSettings.mosMappings : parsed.mosMappings) as AppSettings['mosMappings'],
       liveBoardConnection: (parsed.liveBoardConnection === undefined ? defaultSettings.liveBoardConnection : parsed.liveBoardConnection) as AppSettings['liveBoardConnection'],
+      plasmaConnection: (parsed.plasmaConnection === undefined ? defaultSettings.plasmaConnection : parsed.plasmaConnection) as AppSettings['plasmaConnection'],
     }
   } catch (error) {
     if (strict && !isMissingFileError(error)) throw new Error('Settings file is invalid; validated settings are unavailable.', { cause: error })
     return defaultSettings
   }
+}
+
+function validatePlasmaConnection(value: unknown): AppSettings['plasmaConnection'] {
+  if (!isRecord(value) || typeof value.baseUrl !== 'string' || value.baseUrl.length > 500) throw new Error('Invalid Plasma connection settings.')
+  const baseUrl = value.baseUrl.trim().replace(/\/+$/, '')
+  if (baseUrl) {
+    let url: URL
+    try { url = new URL(baseUrl) } catch { throw new Error('Plasma server address must be a valid HTTP or HTTPS URL.') }
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
+      throw new Error('Plasma server address must contain only an HTTP(S) origin, without credentials, path, query or fragment.')
+    }
+  }
+  return { baseUrl }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

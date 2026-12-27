@@ -15,6 +15,44 @@ export interface OnAirProjectSummary {
   folderPath: string | null
 }
 
+export interface PlasmaMosItem {
+  id: string
+  template: string
+  values: Record<string, string>
+  order: number
+  kind?: 'graphic' | 'vox'
+  snippet?: string
+  count?: number | null
+}
+
+export interface PlasmaMosGroup {
+  id: string
+  technicalTitle: string
+  items: PlasmaMosItem[]
+}
+
+export interface PlasmaMosPlaylistSnapshot {
+  playlistId: string
+  selectionId?: string
+  playlistTitle: string
+  updatedAt: string
+  sourceTitle?: string
+  date?: string
+  workAt?: string
+  groups: PlasmaMosGroup[]
+}
+
+export interface PlasmaEdition {
+  sourceTitle: string
+  date: string
+  scheduled: boolean
+  playlistId?: string
+  selectionId?: string
+  workAt?: string
+  playlistTitle?: string
+  updatedAt?: string
+}
+
 export interface OnAirCsvFileInfo {
   fileName: string
   columns: string[]
@@ -73,13 +111,20 @@ export interface OnAirGroup {
   locations: OnAirLocation[]
   phones: OnAirPhone[]
   waitTitleLocations: OnAirWaitTitleLocation[]
+  plasmaMosItems?: PlasmaMosItem[]
 }
 
 export interface OnAirSnapshot {
   projectId: string
+  sourcePlaylistId?: string
+  sourceTitle?: string
+  editionDate?: string
+  workAt?: string
+  playlistTitle?: string
   folderPath: string
   loadedAt: string
   groups: OnAirGroup[]
+  source?: 'csv' | 'plasma-mos'
 }
 
 export type OnAirErrorCode =
@@ -90,12 +135,15 @@ export type OnAirErrorCode =
   | 'FILES_CHANGED'
   | 'SOURCE_CHANGED'
   | 'SETTINGS_INVALID'
+  | 'PLASMA_NOT_CONFIGURED'
+  | 'PLASMA_UNAVAILABLE'
+  | 'PLASMA_SOURCE_NOT_CONFIGURED'
 
 export interface OnAirError {
   code: OnAirErrorCode
+  detail?: string
   file?: string
   record?: number
-  detail?: string
 }
 
 export interface OnAirState {
@@ -122,6 +170,9 @@ export interface OnAirPlaybackResult {
   execution: LiveBoardExecutionReport
 }
 
+export interface PlasmaMosPlaybackRequest { projectId: string; playlistId: string; groupId: string; itemId: string; action: 'play' | 'resume' }
+export interface PlasmaMosPlaybackResult { itemId: string; execution: LiveBoardExecutionReport }
+
 export interface StaticProjectGraphicPlaybackRequest { projectId: string; graphicId: string; action: 'play' | 'resume' }
 export interface StaticProjectGraphicPlaybackResult { graphicId: string; execution: LiveBoardExecutionReport }
 
@@ -132,7 +183,11 @@ export interface OnAirApi {
   chooseFolder(): Promise<string | null>
   getSnapshot(projectId: string): Promise<OnAirState>
   refresh(projectId: string): Promise<OnAirState>
+  listPlasmaEditions(projectId: string, date: string, titles?: string[]): Promise<PlasmaEdition[]>
+  listPlasmaEditionsRange(projectId: string, fromDate: string, toDate: string, titles?: string[]): Promise<PlasmaEdition[]>
+  preparePlasmaSnapshot(projectId: string, selection?: { sourceTitle: string; date: string; playlistId?: string; selectionId?: string }): Promise<OnAirState>
   playItem(request: OnAirPlaybackRequest): Promise<OnAirPlaybackResult>
+  playPlasmaMosItem(request: PlasmaMosPlaybackRequest): Promise<PlasmaMosPlaybackResult>
   playProjectGraphic(request: StaticProjectGraphicPlaybackRequest): Promise<StaticProjectGraphicPlaybackResult>
 }
 
@@ -143,6 +198,10 @@ export const onAirInvokeChannels = {
   chooseFolder: 'onair:choose-folder',
   getSnapshot: 'onair:get-snapshot',
   refresh: 'onair:refresh',
+  preparePlasmaSnapshot: 'onair:prepare-plasma-snapshot',
+  listPlasmaEditions: 'onair:list-plasma-editions',
+  listPlasmaEditionsRange: 'onair:list-plasma-editions-range',
   playItem: 'onair:play-item',
+  playPlasmaMosItem: 'onair:play-plasma-mos-item',
   playProjectGraphic: 'onair:play-project-graphic',
 } as const

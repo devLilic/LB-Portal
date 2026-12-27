@@ -12,6 +12,13 @@ export function createLBPortalApiPreloadModule(): PreloadModule {
         getInfo: () => ipcRenderer.invoke(ingressInvokeChannels.getInfo) as Promise<ReceiverInfo>,
         getRequests: () => ipcRenderer.invoke(ingressInvokeChannels.getRequests) as Promise<ReceivedRequest[]>,
         clearRequests: () => ipcRenderer.invoke(ingressInvokeChannels.clearRequests) as Promise<void>,
+        openDevPreview: () => ipcRenderer.invoke(ingressInvokeChannels.openDevPreview) as Promise<void>,
+        getDevPreview: () => ipcRenderer.invoke(ingressInvokeChannels.getDevPreview) as Promise<import('../../../src/shared/ingress/contracts').DevGraphicPreview|null>,
+        onDevPreviewUpdated(listener: (preview: import('../../../src/shared/ingress/contracts').DevGraphicPreview|null) => void) {
+          const handler = (_event: Electron.IpcRendererEvent, preview: import('../../../src/shared/ingress/contracts').DevGraphicPreview|null) => listener(preview)
+          ipcRenderer.on(ingressEventChannels.devPreviewUpdated, handler)
+          return () => ipcRenderer.removeListener(ingressEventChannels.devPreviewUpdated, handler)
+        },
         onRequestReceived(listener: (request: ReceivedRequest) => void) {
           const handler = (_event: Electron.IpcRendererEvent, request: ReceivedRequest) => listener(request)
           ipcRenderer.on(ingressEventChannels.requestReceived, handler)

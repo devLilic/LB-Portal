@@ -44,6 +44,7 @@ describe('settings store', () => {
         density: 'comfortable',
       },
       mosMappings: defaultMosProjects(),
+      plasmaConnection: { baseUrl: '' },
       liveBoardConnection: { mode: 'simulation', host: '127.0.0.1', port: null, timeoutMs: 5000 },
     })
   })
@@ -136,6 +137,7 @@ describe('settings store', () => {
         density: 'comfortable',
       },
       mosMappings: defaultMosProjects(),
+      plasmaConnection: { baseUrl: '' },
       liveBoardConnection: { mode: 'simulation', host: '127.0.0.1', port: null, timeoutMs: 5000 },
     })
   })

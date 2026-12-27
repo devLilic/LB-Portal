@@ -5,17 +5,18 @@ import { LBPortalReceiver } from '../../../electron/main/ingress/LBPortalReceive
 import type { ReceivedRequest } from '../../../src/shared/ingress/contracts'
 import type { MosMappingResolution } from '../../../src/shared/ingress/mosMappingResolution'
 import type { LiveBoardExecutionReport } from '../../../src/shared/liveboard/runtime'
+import type { PlasmaPlaybackSnapshot } from '../../../src/shared/ingress/plasmaPlayback'
 
 const origin = 'http://plasma.test'
 
-function harness(body: Record<string, unknown>, options: { authorization?: string; resolver?: (body: Record<string, unknown>) => MosMappingResolution; execute?: (entry: ReceivedRequest) => Promise<LiveBoardExecutionReport|null> } = {}) {
+function harness(body: Record<string, unknown>, options: { authorization?: string; resolver?: (body: Record<string, unknown>) => MosMappingResolution; execute?: (entry: ReceivedRequest) => Promise<LiveBoardExecutionReport|null>; playback?: (requestId?: string) => PlasmaPlaybackSnapshot } = {}) {
   const emitted: ReceivedRequest[] = []
   const resolver = options.resolver ?? vi.fn((value: Record<string, unknown>): MosMappingResolution => ({
     status: 'matched', template: String(value.template), project:{id:'builtin-telejurnal',name:'Telejurnal',kind:'telejurnal'}, section: { id: 's', name: 'Section' },
     targets: [{ id: 't', template: 'LB-default', fields: [] }], exitMode: 'manual-resume', durationSeconds: 6,
     resumePlayDelayMs: 100, dataPropagationDelayMs:250, missingParams: [], unmappedParams: [],
   }))
-  const receiver = new LBPortalReceiver('unused', entry => emitted.push(entry), resolver, undefined, options.execute)
+  const receiver = new LBPortalReceiver('unused', entry => emitted.push(entry), resolver, undefined, options.execute, undefined, options.playback)
   ;(receiver as unknown as { key: string }).key = 'test-key'
   const state = { statusCode: 0, headers: {} as Record<string, string>, responseBody: '' }
   const response = {
@@ -32,10 +33,46 @@ function harness(body: Record<string, unknown>, options: { authorization?: strin
     })
     return handle(request, response)
   }
-  return { receiver, emitted, resolver, state, run }
+  const readPlayback = (authorization = 'Bearer test-key') => {
+    const request = Readable.from([]) as IncomingMessage
+    Object.assign(request, {headers: {host: 'localhost:47835', origin, authorization}, socket: {remoteAddress: '127.0.0.1'}, method: 'GET', url: '/v1/playback-state'})
+    return handle(request, response)
+  }
+  return { receiver, emitted, resolver, state, run, readPlayback }
 }
 
 describe('receiver mapping snapshot', () => {
+  it('rejects malformed supplied MOS identities before executing and accepts legacy requests', async () => {
+    const execute = vi.fn(async () => null)
+    const body = {requestId: 'id', source: 'plasma.test', type: 'mos-play', template: 'Titlu'}
+    const h = harness(body, {execute})
+    for (const plasmaMosSource of [null, {}, {playlistId: '1', groupId: '2', itemId: ''}, {playlistId: '1', groupId: '2', itemId: 'bad\n'}]) {
+      await h.run({...body, plasmaMosSource})
+      expect(h.state.statusCode).toBe(400)
+    }
+    expect(execute).not.toHaveBeenCalled()
+    await h.run({...body, plasmaMosSource: {playlistId: '1', groupId: '2', itemId: 'object-1'}})
+    expect(h.state.statusCode).toBe(200)
+    expect(execute).toHaveBeenCalledTimes(1)
+    await h.run(body)
+    expect(h.state.statusCode).toBe(200)
+    expect(execute).toHaveBeenCalledTimes(2)
+  })
+  it('returns playback instances only to an authorized Plasma origin', async () => {
+    const playback = {sessionId: 'session', busy: false, requestInstanceId: null, sections: [
+      {sectionId: 'titles', state: 'SUSPENDED' as const, instanceId: 'title-1'},
+      {sectionId: 'names', state: 'ON_SINGLE' as const, instanceId: 'name-1'},
+    ]}
+    const read = vi.fn(() => playback)
+    const h = harness({}, {playback: read})
+    await h.readPlayback('Bearer wrong')
+    expect(h.state.statusCode).toBe(401)
+    expect(read).not.toHaveBeenCalled()
+    await h.readPlayback()
+    expect(h.state.statusCode).toBe(200)
+    expect(JSON.parse(h.state.responseBody)).toEqual({ok: true, playback})
+    expect(h.state.headers['Access-Control-Allow-Origin']).toBe(origin)
+  })
   it('invokes saved mapping resolution for accepted PLAY and preserves each emitted/history snapshot', async () => {
     let destination = 'LB-old'
     const h = harness({ requestId: 'id-1', source: 'plasma.test', type: 'mos-play', template: 'Plasma' }, {
@@ -89,5 +126,15 @@ describe('receiver mapping snapshot', () => {
     expect(h.receiver.getRequests()[0]?.execution?.status).toBe('completed')
     await h.run({requestId:'play-1',source:'plasma.test',type:'mos-play',template:'02_Nume'})
     expect(JSON.parse(h.state.responseBody)).toMatchObject({requestId:'play-1',execution:{status:'completed',playbackState:'ON_SINGLE',onAir:true}})
+  })
+
+  it('rejects the removed push-snapshot route without touching LiveBoard', async () => {
+    const execute=vi.fn(async()=>null)
+    const h=harness({requestId:'sync-1',source:'plasma.test',type:'playlist-sync',playlist:{projectId:'sport',snapshot:{}}},{execute})
+    await h.run()
+    expect(h.state.statusCode).toBe(410)
+    expect(JSON.parse(h.state.responseBody)).toMatchObject({ok:false,requestId:'sync-1'})
+    expect(execute).not.toHaveBeenCalled()
+    expect(h.resolver).not.toHaveBeenCalled()
   })
 })

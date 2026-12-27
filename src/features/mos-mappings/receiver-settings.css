@@ -1,0 +1,19 @@
+.plasma-receiver-settings{display:grid;align-content:start;gap:12px;min-width:0;margin:0;padding:16px}
+.plasma-receiver-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}
+.plasma-receiver-heading h3{margin:0 0 5px}
+.plasma-receiver-heading p{margin:0;color:#91a0b8;font-size:12px}
+.plasma-receiver-heading .console-state{flex:none;padding:5px 9px;border:1px solid #285a48;border-radius:999px;background:#14372e;color:#8de3b5;font-size:11px}
+.plasma-receiver-heading .console-state-offline{border-color:#66502f;background:#30271b;color:#f1cf91}
+.plasma-receiver-details{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.plasma-receiver-urls{display:flex;flex-wrap:wrap;gap:8px}
+.plasma-receiver-urls code{padding:7px 9px;border-radius:6px;background:#1b2a40;color:#d6e0ef;font:12px ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.plasma-receiver-key{display:grid;gap:5px;min-width:0;color:#aab8cc;font-size:12px}
+.plasma-receiver-key>div{display:flex;gap:8px;min-width:0}
+.plasma-receiver-key input{flex:1;min-width:0;font:11px ui-monospace,SFMono-Regular,Consolas,monospace}
+.plasma-receiver-key button{white-space:nowrap}
+.plasma-server-lock{min-width:0;margin:2px 0 0;padding:0;border:0;border-top:1px solid #293b56}
+.plasma-server-settings{display:grid;gap:8px;padding-top:12px}
+.plasma-server-settings>label{display:grid;gap:6px;color:#b9c8dd;font-size:12px}
+.plasma-server-settings>label>input{box-sizing:border-box;width:min(100%,520px)}
+.plasma-server-settings>.mos-validation{margin:0;color:#91a0b8;font-size:12px}
+@media(max-width:760px){.plasma-receiver-details{grid-template-columns:minmax(0,1fr)}.plasma-receiver-key{grid-template-columns:minmax(0,1fr)}}

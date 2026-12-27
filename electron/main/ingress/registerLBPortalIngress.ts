@@ -1,4 +1,5 @@
 import {app,ipcMain,type BrowserWindow} from 'electron'
+import {randomUUID} from 'node:crypto'
 import {ingressEventChannels,ingressInvokeChannels} from '../../../src/shared/ingress/channels'
 import {liveBoardEventChannels,liveBoardInvokeChannels} from '../../../src/shared/liveboard/runtime'
 import {LiveBoardController} from '../liveboard/controller'
@@ -13,27 +14,51 @@ import type {OnAirPlaybackRequest} from '../../../src/shared/onair/contracts'
 import type {StaticProjectGraphicPlaybackRequest} from '../../../src/shared/onair/contracts'
 import {onAirInvokeChannels} from '../../../src/shared/onair/contracts'
 import {normalizeMosProjects} from '../../../src/shared/settings/mosProjects'
+import {readPlasmaMosPlaylists, readSelectedPlasmaMosPlaylistId} from '../onair/plasmaMosPlaylistStore'
 import type {MosMappingResolution} from '../../../src/shared/ingress/mosMappingResolution'
+import type {DevGraphicPreview} from '../../../src/shared/ingress/contracts'
+import {parsePlasmaMosSource} from '../../../src/shared/ingress/plasmaPlayback'
+import {createSecureBrowserWindow} from '../security/windowFactory'
+import {applyRuntimeSecurityPolicies} from '../security/runtimeSecurity'
+import {VITE_DEV_SERVER_URL} from '../bootstrap/paths'
 function validate(event:Electron.IpcMainInvokeEvent){const url=event.senderFrame?.url??'';if(url.startsWith('file://'))return;const dev=process.env.VITE_DEV_SERVER_URL;if(dev&&new URL(url).origin===new URL(dev).origin)return;throw Error('Untrusted renderer.')}
 export function registerLBPortalIngress(getWindow:()=>BrowserWindow|null){
+ let devPreviewWindow:BrowserWindow|null=null
+ let lastDevPreview:DevGraphicPreview|null=null
+ const publishDevPreview=(preview:DevGraphicPreview|null)=>{if(!VITE_DEV_SERVER_URL)return;lastDevPreview=preview;if(devPreviewWindow&&!devPreviewWindow.isDestroyed())devPreviewWindow.webContents.send(ingressEventChannels.devPreviewUpdated,preview)}
  const settings=createSettingsStore(app.getPath('userData'))
  let connection=defaultLiveBoardConnection,mappings:MosMappingSettings=defaultMosProjects()
  try{connection=settings.getSetting('liveBoardConnection')}catch{}
  try{mappings=settings.getSetting('mosMappings')}catch{}
- const controller=new LiveBoardController(connection,mappings,snapshot=>getWindow()?.webContents.send(liveBoardEventChannels.snapshot,snapshot))
+ const controller=new LiveBoardController(connection,mappings,snapshot=>getWindow()?.webContents.send(liveBoardEventChannels.snapshot,snapshot),publishDevPreview)
  controller.installSettingsGuard()
  let receiver!:LBPortalReceiver
  receiver=new LBPortalReceiver(app.getPath('userData'),entry=>getWindow()?.webContents.send(ingressEventChannels.requestReceived,entry),body=>resolveMosMapping(body,settings.getSetting('mosMappings')),entry=>getWindow()?.webContents.send(ingressEventChannels.requestUpdated,entry),async entry=>{
   if(!entry.accepted||!entry.body||typeof entry.body.requestId!=='string'||typeof entry.body.template!=='string')return null
   if(entry.body.type==='mos-play'){
    const params=entry.body.params;const values=params&&typeof params==='object'&&!Array.isArray(params)?params as Record<string,unknown>:undefined
-   return controller.execute({requestId:entry.body.requestId,template:entry.body.template,...(values?{params:values}:{}),...(entry.mapping?{mapping:entry.mapping}:{})},report=>receiver.updateExecution(entry.id,report))
+   const plasmaMosSource=parsePlasmaMosSource(entry.body)
+   return controller.execute({requestId:entry.body.requestId,template:entry.body.template,...(values?{params:values}:{}),...(entry.mapping?{mapping:entry.mapping}:{}),...(plasmaMosSource?{plasmaMosSource}:{})},report=>receiver.updateExecution(entry.id,report))
   }
-  if(entry.body.type==='mos-resume')return controller.resumeSource(entry.body.template,entry.mapping)
+  if(entry.body.type==='mos-resume')return controller.resumeSource(entry.body.template,entry.mapping,false,false,parsePlasmaMosSource(entry.body))
   return null
- },(entry,execution)=>entry.body?.type==='mos-play'&&typeof entry.body.requestId==='string'?controller.getAutomaticDurationForRequest(entry.body.requestId,execution,entry.mapping):undefined)
+ },(entry,execution)=>entry.body?.type==='mos-play'&&typeof entry.body.requestId==='string'?controller.getAutomaticDurationForRequest(entry.body.requestId,execution,entry.mapping):undefined,requestId=>controller.getPlasmaPlaybackSnapshot(requestId))
  ipcMain.handle(ingressInvokeChannels.getInfo,e=>{validate(e);return receiver.getInfo()});ipcMain.handle(ingressInvokeChannels.getRequests,e=>{validate(e);return receiver.getRequests()});ipcMain.handle(ingressInvokeChannels.clearRequests,e=>{validate(e);receiver.clearRequests()})
  const handle=(channel:string,fn:(...args:any[])=>unknown)=>ipcMain.handle(channel,(e,...args)=>{validate(e);return fn(...args)})
+ handle(ingressInvokeChannels.getDevPreview,()=>VITE_DEV_SERVER_URL?lastDevPreview:null)
+ handle(ingressInvokeChannels.openDevPreview,()=>{
+  if(!VITE_DEV_SERVER_URL)throw Error('Graphic preview is available only in development builds.')
+  if(devPreviewWindow&&!devPreviewWindow.isDestroyed()){devPreviewWindow.show();devPreviewWindow.focus();return}
+  const parent=getWindow()
+  if(!parent||parent.isDestroyed())throw Error('The main window is unavailable.')
+  const previewWindow=createSecureBrowserWindow({parent,modal:false,title:'LB-Portal · Graphic preview',width:860,height:620,minWidth:520,minHeight:360,backgroundColor:'#070d16',webPreferences:{devTools:true}})
+  devPreviewWindow=previewWindow
+  applyRuntimeSecurityPolicies(previewWindow)
+  const closePreview=()=>{if(!previewWindow.isDestroyed())previewWindow.close()}
+  parent.once('closed',closePreview)
+  previewWindow.once('closed',()=>{parent.removeListener('closed',closePreview);if(devPreviewWindow===previewWindow)devPreviewWindow=null})
+  void previewWindow.loadURL(`${VITE_DEV_SERVER_URL}#dev-preview`)
+ })
  const validId=(id:unknown):string=>{if(typeof id!=='string'||!controller.snapshot.sections.some(s=>s.sectionId===id))throw Error('Unknown MOS mapping section.');return id}
  handle(liveBoardInvokeChannels.getSnapshot,()=>controller.snapshot);handle(liveBoardInvokeChannels.connect,()=>controller.connect().then(()=>controller.snapshot));handle(liveBoardInvokeChannels.disconnect,()=>controller.disconnect().then(()=>controller.snapshot));handle(liveBoardInvokeChannels.takeOut,(id:unknown)=>controller.takeOut(validId(id)).then(()=>controller.snapshot));handle(liveBoardInvokeChannels.stop,(id:unknown)=>controller.stop(validId(id)).then(()=>controller.snapshot));handle(liveBoardInvokeChannels.stopAll,(projectId:unknown)=>{if(typeof projectId!=='string'||!projectId||projectId.length>200)throw Error('Invalid MOS project id.');return controller.stopAllProjectSections(projectId)});handle(liveBoardInvokeChannels.resync,(id:unknown,state:unknown)=>{const sectionId=validId(id);if(!['OFF','A','B','single'].includes(String(state)))throw Error('Invalid resync state.');return controller.resync(sectionId,state as 'OFF'|'A'|'B'|'single').then(()=>controller.snapshot)})
  handle(liveBoardInvokeChannels.setActiveProject,(projectId:unknown)=>{
@@ -93,6 +118,29 @@ export function registerLBPortalIngress(getWindow:()=>BrowserWindow|null){
    }
    const execution=request.action==='play'?await controller.execute({requestId:`static:${project.id}:${graphic.id}:${Date.now()}`,template,mapping,allowStandalone:true}):await controller.resumeSource(template,mapping,true,true)
    return {graphicId:graphic.id,execution}
+ })
+ ipcMain.handle(onAirInvokeChannels.playPlasmaMosItem,async(event,raw:unknown)=>{
+   validate(event)
+   if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Invalid Plasma MOS playback request.')
+   const request=raw as Record<string,unknown>
+   if(typeof request.projectId!=='string'||typeof request.playlistId!=='string'||typeof request.groupId!=='string'||typeof request.itemId!=='string'||(request.action!=='play'&&request.action!=='resume'))throw Error('Invalid Plasma MOS playback request.')
+   const current=normalizeMosProjects(settings.getSetting('mosMappings'))
+   const project=current.projects.find(item=>item.id===current.activeProjectId)
+   if(!project||project.id!==request.projectId)throw Error('The associated LiveBoard project must be active before PLAY.')
+   const stored=await readPlasmaMosPlaylists(app.getPath('userData'),project.id)
+   if(request.action==='play'&&await readSelectedPlasmaMosPlaylistId(app.getPath('userData'),project.id)!==request.playlistId)throw Error('Select this Plasma playlist before PLAY.')
+   const playlist=stored.find(item=>item.snapshot.playlistId===request.playlistId)?.snapshot
+   const group=playlist?.groups.find(item=>item.id===request.groupId)
+   const graphic=group?.items.find(item=>item.id===request.itemId)
+   if(!playlist||!group||!graphic)throw Error('Plasma MOS item is no longer available in OnAir.')
+   if(graphic.kind==='vox'||/^(?:\d+[_-])?VOX(?:[_-]|$)/i.test(graphic.template))throw Error('VOX markers cannot be played.')
+   const mapping=resolveMosMapping({requestId:`onair:${graphic.id}:${Date.now()}`,source:'plasma.test',type:'mos-play',template:graphic.template,params:graphic.values},current)
+   if(mapping.status!=='matched')throw Error(mapping.status==='unmapped'?'No saved MOS mapping matches this template.':'Plasma MOS mapping is unavailable.')
+   const plasmaMosSource={playlistId:playlist.playlistId,groupId:group.id,itemId:graphic.id}
+   const execution=request.action==='play'
+     ?await controller.execute({requestId:`onair:${randomUUID()}`,template:graphic.template,params:graphic.values,mapping,allowStandalone:true,plasmaMosSource})
+     :await controller.resumeSource(graphic.template,mapping,false,true,plasmaMosSource)
+   return {itemId:graphic.id,execution}
  })
  app.on('before-quit',()=>{void receiver.close();controller.dispose()});void receiver.start();return receiver
 }

@@ -1,8 +1,38 @@
 # Plasma Ingress Contract for Codex
 
+OnAir story clicks focus the first playable MOS row, allowing Space to activate it. This local interaction leaves the HTTP contract unchanged.
+
+Local MOS playback commands share a one-second cooldown per item identity. Repeated Space or button actions within the interval are ignored. HTTP requests remain unchanged.
+
+## Project activation and edition loading
+
+OnAir loads the selected edition before activating a Plasma project and keeps the previous project active if loading fails or is cancelled. The existing playlist endpoint and authentication are unchanged. See [OnAir](CODEX_ONAIR_CSV.md#activarea-proiectului-plasma).
+
+Activation waits for the catalog and selects the next available edition automatically when the operator has made no explicit selection. Historical confirmation remains in effect.
+
+## Local suspended MOS display
+
+OnAir also formats separate person name and role fields together, with the speech excerpt below. The local row grows to fit the text. This presentation uses the existing payload.
+
+The LB-Portal OnAir renderer receives the saved suspended MOS identity separately in its local controller snapshot and marks the matching row until restoration. The HTTP playback projection continues to omit suspended identities, and TCP commands are unchanged. See [OnAir](CODEX_ONAIR_CSV.md#suspendarea-elementelor-mos-din-plasma) for the display and verification.
+
+## Bidirectional playback state
+
+`GET /v1/playback-state` now returns `identityVersion: 1`. Confirmed ON sections include their `plasmaMosSource` and `sourceTemplate` when available, whether PLAY originated in Plasma or OnAir. Suspended, stopped, expired and unconfirmed sections omit the identity. Restoration makes it visible again. Plasma polls with the existing bearer and origin checks and matches the complete identity and template. Legacy clients can continue reading the existing fields. Direct commands without a MOS identity cannot mark a Plasma item. TCP commands are unchanged.
+
+## Shared MOS playback identity
+
+Plasma may include `plasmaMosSource: {playlistId, groupId, itemId}` in `mos-play` and `mos-resume` requests. The three nonempty strings identify the local playlist, article and source-projected MOS item. Plasma generates the same item ID for its workspace and the OnAir snapshot. The receiver rejects malformed supplied identities. Confirmed PLAY records the identity in the section runtime, and RESUME requires the same active identity and source template. OnAir also checks the mapped fields before marking the item. Legacy requests without identity remain supported and cannot establish a new item-specific indicator. HTTP authentication and TCP commands are unchanged. See [Plasma contract](C:/laragon/www/plasma/docs/codex/lb-portal-mos-play.md#identitatea-comună-playresume).
+
+Local OnAir PLAY associates the validated playlist, story and item IDs with the active LiveBoard section. Local RESUME requires the same identity and matching fields. Plasma HTTP requests can also carry the shared identity described above. See [OnAir](CODEX_ONAIR_CSV.md#identitatea-graficii-mos-active).
+
+The OnAir playlist snapshot includes the editorial MOS sequence, optional speech snippets and noninteractive VOX markers. See [OnAir](CODEX_ONAIR_CSV.md).
+
 This document defines the HTTP ingress contract shared by Plasma and LB-Portal. Read it together with Plasma's `docs/codex/lb-portal-mos-play.md` before changing either side of the integration.
 
 ## Current scope
+
+In LB-Portal, Settings → Connections contains the global LiveBoard and Plasma endpoints. Settings → Projects contains the mode and the project-specific ENPS title or CSV folder. Switching views retains the draft. This layout change preserves HTTP, authentication, IPC and TCP behavior.
 
 Project model update (24 October 2026): fresh installations contain no built-in MOS projects. Operators create, edit, export, import, activate and remove every project, including any former Telejurnal or weekly retrospective configuration. An empty project list has no active project; HTTP requests are still received, but no mapping or LiveBoard command is produced. `.lbproject.json` transfer files are validated and imported with fresh IDs. This changes local project management only; the Plasma envelope, HTTP acknowledgement/authentication/CORS and TCP LBControl route remain unchanged. The paired Plasma documentation records the same decision.
 
@@ -17,6 +47,12 @@ OnAir also has a separate explicit local PLAY/Resume operation per CSV item thro
 Projects may also contain optional fixed graphics such as logos or presenter lower-thirds. OnAir renders these independently of CSV snapshots and sends only a project/graphic ID over typed local IPC; Electron main resolves the saved values and destinations and runs the existing controller. This local feature does not alter Plasma's HTTP envelope or the receiver contract.
 
 OnAir can optionally read `{prefix}wait_titles_locations.csv` beside the four standard exports. Each row is one combined graphic with `Titlu`, `Locatie`, and a single shared `Template`; this extends only local CSV parsing, mapping, and OnAir playback. The Plasma HTTP envelope, authentication, CORS, acknowledgements, and receiver routing are unchanged. See [the OnAir CSV contract](CODEX_ONAIR_CSV.md).
+
+For OnAir, Electron main posts `{action:"catalog", date:"YYYY-MM-DD", titles:[...]}` to `/api/lb-portal/onair/playlist`. Up to 50 titles are accepted. An empty list requests all configured titles. Today's catalog uses local and scheduled editions; an explicitly selected past date also reads the ENPS catalog server-to-server. Imported editions use local `playlistId` values. Unimported historical editions use an opaque SHA-256 `selectionId` derived from the ENPS database/path/GUID identity; raw path and GUID are never returned to LB-Portal. Loading uses `{sourceTitle,date,playlistId?,selectionId?}`. The operator confirms a past edition before loading. A missing, ambiguous or mismatched selection is rejected and never falls back to another edition. The response echoes `selectionId` for validation and includes the local `playlistId` for storage/playback; Electron main removes the transient selection hash before atomically persisting the snapshot. Loading a snapshot does not issue LiveBoard commands. Only the legacy `{sourceTitle}` request retains the previous fallback. Electron sends requests to the Plasma API using the existing LB-Portal receiver key as a bearer credential; the key is read only in Electron main and is not exposed to the renderer. Plasma validates the key against its encrypted connection settings, checks that the title is allowed by its scheduled-import configuration, and returns the requested catalog or snapshot. LB-Portal associates the response with its own local project ID. Plasma never receives LB-Portal's generated project ID.
+
+OnAir labels each entry in the vertical story list with its technical title. MOS items remain in Plasma order and are grouped into columns by their configured MOS mapping section; unmapped items remain visible in an “Other MOS items” section. A playlist snapshot suppresses the synthetic Invitați tab. PLAY is a separate explicit OnAir action: the renderer sends only project, playlist, story and item IDs plus the action; main rereads the stored MOS values, resolves the saved project MOS mapping, checks that the associated project is active, and calls the existing LiveBoard controller. Real commands still use TCP LBControl only. See [the OnAir contract](CODEX_ONAIR_CSV.md#playlisturi-mos-primite-din-plasma).
+
+Stories without MOS items remain visible in the story list and are marked yellow with an accessible warning. Each Plasma-mode LB-Portal project allows one or more ENPS titles and remembers the loaded playlist ID. The server URL is configured globally in Settings. The old per-playlist project-ID copy/paste field and Plasma-to-Portal snapshot push are removed. While OnAir is open on a Plasma-mode project, it silently rereads the locally persisted snapshot every three seconds; this does not contact ENPS or issue LiveBoard commands.
 
 OnAir keeps its bottom bar visible for every selected project. Configured fixed graphics appear on the left, and **Stop all** remains visible on the right even when a project has no fixed graphics. The button is enabled only when the selected project is the active LiveBoard project. It is a local typed IPC operation scoped to that active project; main serializes it through the LiveBoard controller and sends `LBC_STOPCONTENT` to each configured destination, suppressing per-section `after-stop` interactions/restores for this operation. Partial TCP failures are returned by section ID for operator resync. This does not change Plasma HTTP payloads, acknowledgements, authentication, CORS or routing, and does not use OSC `STOPALL`.
 
@@ -122,3 +158,16 @@ Whenever a change affects listener address/port, route, health response, body va
 4. Keep HTTP acknowledgement, simulated execution, TCP protocol acceptance and physically observed output distinct. Update both contracts when execution semantics change.
 
 Do not change the receiver or payload contract as an incidental part of another task. Preserve the paired-document rule even after the project advances to LiveBoard mapping and TCP execution.
+## Sincronizarea stărilor de redare cu Plasma
+
+Răspunsurile MOS includ opțional `playback` cu `sessionId`, `busy`, `requestInstanceId` și `sections` (`sectionId`, `state`, `instanceId`). Identificatorii sunt opaci și valabili în sesiunea controllerului. O secțiune suspendată păstrează identificatorul instanței pentru revenire; secțiunile oprite nu au instanță activă. Sunt raportate și efectele regulilor asupra altor secțiuni.
+
+`GET /v1/playback-state` returnează `{ok:true, playback:...}` cu aceeași proiecție, fără a executa comenzi. Folosește aceeași cheie Bearer, verificare de origine și CORS ca ingress-ul existent. Nu transmite câmpuri grafice, date de autentificare sau comenzi TCP. Plasma ignoră citirile cu `busy:true`, păstrează ultima stare la erori de rețea și reia sincronizarea la următoarea citire. Confirmarea reprezintă starea controllerului, cu distincția existentă între simulare și acceptarea TCP.
+
+## Ordinea sincroanelor din snapshoturile Plasma
+
+Plasma identifică întâi sincroanele în ordinea textului și calculează fragmentul fiecărei intervenții. Apoi grupează VOX-urile dintre ele. Antetele nume–funcție pot încheia un VOX chiar dacă lipsește un marcaj de secțiune. Intervențiile repetate rămân distincte.
+
+Snapshotul OnAir folosește aceeași ordine ca editorul Plasma. Graficele recuperate din vechea zonă VOX reintră la poziția calculată dacă nu au o poziționare manuală explicită. Reîncărcarea snapshotului poate modifica ordinea și numărul aparițiilor. Identitățile de redare depind de cheia sursei și de numărul apariției.
+
+Schema HTTP PLAY/RESUME, autentificarea, confirmarea și transportul TCP rămân neschimbate. Verificările de proiecție sunt în `PlasmaOnAirMosSequenceTest` și în testele parserului Plasma. Contractul pereche este în [documentația Plasma](C:/laragon/www/plasma/docs/codex/enps-playlist-import.md#aparițiile-mos-și-vox-în-text).

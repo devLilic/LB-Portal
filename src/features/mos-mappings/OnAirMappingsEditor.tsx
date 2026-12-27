@@ -13,6 +13,7 @@ export default function OnAirMappingsEditor({project,t,onChange}:{project:MosPro
  const [state,setState]=useState<'loading'|'ready'|'error'>('loading')
  const [reload,setReload]=useState(0)
  const [selectedSource,setSelectedSource]=useState('')
+ const [activeId,setActiveId]=useState('')
  useEffect(()=>{let live=true;setSnapshot(null);setSelectedSource('');setState('loading');void window.onAirApi.getSnapshot(project.id).then(value=>{if(live){setSnapshot(value.snapshot);setState('ready')}}).catch(()=>{if(live){setSnapshot(null);setState('error')}});return()=>{live=false}},[project.id,reload])
  const projectSnapshot=snapshot?.projectId===project.id?snapshot:null
  const detected=useMemo(()=>{
@@ -26,9 +27,10 @@ export default function OnAirMappingsEditor({project,t,onChange}:{project:MosPro
   return kinds.flatMap(kind=>[...new Set(templates[kind].filter(template=>template.trim()))].map(template=>({kind,template})))
  },[projectSnapshot])
  const mappings=project.onAirMappings??[]
+ const selectedMappingId=mappings.some(item=>item.id===activeId)?activeId:mappings[0]?.id
  const issues=getOnAirMappingIssues(mappings,project.mappings)
  const update=(id:string,fn:(value:OnAirGraphicMapping)=>OnAirGraphicMapping)=>onChange(mappings.map(item=>item.id===id?fn(item):item))
- const add=(kind:OnAirGraphicKind,template:string)=>{if(mappings.some(item=>item.kind===kind&&item.sourceTemplate===template))return;onChange([...mappings,{id:makeId(),kind,sourceTemplate:template,sectionId:'',exitMode:'manual-resume',durationSeconds:6,fields:[]}])}
+ const add=(kind:OnAirGraphicKind,template:string)=>{if(mappings.some(item=>item.kind===kind&&item.sourceTemplate===template))return;const id=makeId();setActiveId(id);onChange([...mappings,{id,kind,sourceTemplate:template,sectionId:'',exitMode:'manual-resume',durationSeconds:6,fields:[]}])}
  const addSelected=()=>{try{const [kind,template]=JSON.parse(selectedSource) as [OnAirGraphicKind,string];if(detected.some(item=>item.kind===kind&&item.template===template))add(kind,template);setSelectedSource('')}catch{}}
  return <section className="onair-mappings" aria-labelledby="onair-mappings-title">
   <header className="onair-mappings-heading"><div><h3 id="onair-mappings-title">{t('mos.onAirMappings.title')}</h3><p>{t('mos.onAirMappings.help')}</p></div><button type="button" onClick={()=>setReload(value=>value+1)}>{t('mos.onAirMappings.reload')}</button></header>
@@ -37,7 +39,8 @@ export default function OnAirMappingsEditor({project,t,onChange}:{project:MosPro
   {state==='ready'&&projectSnapshot&&detected.length===0&&<p className="onair-mappings-empty">{t('mos.onAirMappings.noTemplates')}</p>}
   {detected.length>0&&<div className="onair-mapping-add"><label>{t('mos.onAirMappings.source')}<select disabled={state!=='ready'||!projectSnapshot} value={selectedSource} onChange={event=>setSelectedSource(event.target.value)}><option value="">{t('mos.onAirMappings.chooseSource')}</option>{detected.map(item=><option key={JSON.stringify([item.kind,item.template])} value={JSON.stringify([item.kind,item.template])}>{t(`mos.onAirMappings.kinds.${item.kind}`)} · {item.template}</option>)}</select></label><button type="button" disabled={state!=='ready'||!projectSnapshot||!selectedSource} onClick={addSelected}>{t('mos.onAirMappings.add')}</button></div>}
   {mappings.length===0&&<p className="onair-mappings-empty">{t('mos.onAirMappings.empty')}</p>}
-  <div className="onair-mapping-list">{mappings.map((mapping,index)=>{const section=project.mappings.sections.find(item=>item.id===mapping.sectionId);const options=onAirSourceFields[mapping.kind]??[];return <article className="onair-mapping-card" key={mapping.id}>
+  {mappings.length>0&&<div className="onair-mapping-workspace"><nav className="onair-mapping-list" aria-label={t('mos.onAirMappings.title')}>{mappings.map((mapping,index)=>{const itemIssues=issues.filter(issue=>issue.path.startsWith(`onAirMappings[${index}]`));const selected=selectedMappingId===mapping.id;return <button type="button" className={`onair-mapping-choice ${selected?'active':''}`} key={mapping.id} onClick={()=>setActiveId(mapping.id)} aria-current={selected?'true':undefined}><span className="onair-mapping-choice-name">{t(`mos.onAirMappings.kinds.${mapping.kind}`)}</span><span className="onair-mapping-choice-template">{mapping.sourceTemplate}</span><span className="onair-mapping-choice-status">{mapping.sectionId?project.mappings.sections.find(item=>item.id===mapping.sectionId)?.name||t('mos.unnamed'):t('mos.onAirMappings.chooseSection')}{itemIssues.length>0&&<b aria-label={t('mos.validation.invalidStructure')}>!</b>}</span></button>})}</nav>
+  <div className="onair-mapping-editor">{mappings.map((mapping,index)=>{if(selectedMappingId!==mapping.id)return null;const section=project.mappings.sections.find(item=>item.id===mapping.sectionId);const options=onAirSourceFields[mapping.kind]??[];return <article className="onair-mapping-card" key={mapping.id}>
    <header><div><strong>{t(`mos.onAirMappings.kinds.${mapping.kind}`)} · {mapping.sourceTemplate}</strong><span>{t('mos.onAirMappings.sourceReadOnly')}</span></div><button type="button" className="danger" onClick={()=>onChange(mappings.filter(item=>item.id!==mapping.id))}>{t('mos.onAirMappings.remove')}</button></header>
    {issues.filter(issue=>issue.path.startsWith(`onAirMappings[${index}]`)).map((issue,n)=><p className="onair-mapping-issue" role="alert" key={`${issue.path}-${n}`}>{t(`mos.onAirMappings.validation.${issue.code}`,{defaultValue:t('mos.validation.invalidStructure')})}</p>)}
    <div className="mos-source-options onair-mapping-playback"><label>{t('mos.exitMode')}<select value={mapping.exitMode??'manual-resume'} onChange={event=>update(mapping.id,value=>({...value,exitMode:event.target.value as NonNullable<OnAirGraphicMapping['exitMode']>}))}><option value="manual-resume">{t('mos.manualResume')}</option><option value="template-duration">{t('mos.templateDuration')}</option></select></label>{(mapping.exitMode??'manual-resume')==='template-duration'&&<label>{t('mos.duration')}<input type="number" min="0.01" step="any" value={mapping.durationSeconds??6} onChange={event=>update(mapping.id,value=>({...value,durationSeconds:Number(event.target.value)}))}/></label>}</div>
@@ -53,7 +56,7 @@ export default function OnAirMappingsEditor({project,t,onChange}:{project:MosPro
      <button type="button" className="onair-field-remove" aria-label={t('mos.onAirMappings.removeField')} title={t('mos.onAirMappings.removeField')} data-tooltip={t('mos.onAirMappings.removeField')} onClick={()=>update(mapping.id,value=>({...value,fields:value.fields.filter(item=>item.id!==field.id)}))}>×</button></div>)}</div>
     <button type="button" className="secondary" onClick={()=>update(mapping.id,value=>({...value,fields:[...value.fields,{id:makeId(),sourceField:'',targetFields:{}}]}))}>{t('mos.onAirMappings.addField')}</button>
    </>}
-  </article>})}</div>
+  </article>})}</div></div>}
  </section>
 }
 

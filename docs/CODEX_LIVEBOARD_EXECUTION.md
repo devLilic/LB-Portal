@@ -27,7 +27,7 @@ Vezi [protocolul și sursele](CODEX_LIVEBOARD_PROTOCOL.md), [receiverul simulat]
 | Protecția setărilor în timpul execuției | `electron/main/liveboard/settingsGuard.ts` |
 | Contracte de conexiune și runtime | `src/shared/liveboard/connection.ts`, `runtime.ts` |
 | API-ul rendererului | `electron/preload/modules/createLBPortalApiPreloadModule.ts` |
-| Consolă și rapoarte | `src/features/liveboard/LiveBoardConsole.tsx`, `src/features/ingress/MosMappingReport.tsx` |
+| Operare OnAir | `src/features/onair/OnAirPage.tsx` — selectarea proiectului activ și oprirea secțiunilor din proiectul curent. Interfața administrativă separată Consolă a fost eliminată. |
 | Receiver TCP de test | `scripts/mock-liveboard.mjs` — `npm run mock:liveboard` |
 | Verificare Electron izolată | `scripts/qa-liveboard.cjs` — `npm run qa:liveboard` |
 

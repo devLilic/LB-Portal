@@ -180,3 +180,4 @@ html,body,#root{height:100%;min-height:0;overflow:hidden}.portal{display:flex;fl
 /* Keep section names aligned and compact in the narrow navigation list. */
 .mos-section-label{display:block;flex:1;min-width:0;overflow:hidden;overflow-wrap:normal;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600;line-height:1.35;color:#cbd8e9}
 .mos-section-item.selected .mos-section-label{color:#f4f8ff}
+.mos-project-id{display:flex;align-items:center;gap:8px;min-width:0}.mos-project-id code{max-width:220px;overflow-wrap:anywhere;color:#dce7f6}.mos-project-id button{padding:5px 8px;border:1px solid #405773;border-radius:6px;background:#14243a;color:#c6d8ef;font:inherit;font-size:12px;cursor:pointer}

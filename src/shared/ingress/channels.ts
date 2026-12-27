@@ -1,2 +1,2 @@
-export const ingressInvokeChannels={getInfo:'lb-portal:get-info',getRequests:'lb-portal:get-requests',clearRequests:'lb-portal:clear-requests'} as const
-export const ingressEventChannels={requestReceived:'lb-portal:request-received',requestUpdated:'lb-portal:request-updated'} as const
+export const ingressInvokeChannels={getInfo:'lb-portal:get-info',getRequests:'lb-portal:get-requests',clearRequests:'lb-portal:clear-requests',openDevPreview:'lb-portal:dev-preview:open',getDevPreview:'lb-portal:dev-preview:get'} as const
+export const ingressEventChannels={requestReceived:'lb-portal:request-received',requestUpdated:'lb-portal:request-updated',devPreviewUpdated:'lb-portal:dev-preview:updated'} as const

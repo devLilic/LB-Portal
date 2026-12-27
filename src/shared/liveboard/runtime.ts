@@ -53,6 +53,11 @@ export interface LiveBoardExecutionReport {
   autoExitSourceTemplate?: string
 }
 export interface LiveBoardBufferSnapshot { id: string; template: string; buffer: LiveBoardBuffer; fields: Record<string, string> | null }
+/** Identity within the locally stored Plasma MOS playlist. Item IDs are scoped to a story. */
+export interface PlasmaMosSourceIdentity { playlistId:string; groupId:string; itemId:string }
+export function samePlasmaMosSource(left:PlasmaMosSourceIdentity|null|undefined,right:PlasmaMosSourceIdentity|null|undefined):boolean {
+  return !!left&&!!right&&left.playlistId===right.playlistId&&left.groupId===right.groupId&&left.itemId===right.itemId
+}
 export interface LiveBoardSectionSnapshot {
   sectionId: string
   name: string
@@ -62,6 +67,8 @@ export interface LiveBoardSectionSnapshot {
   busy: boolean
   buffers: LiveBoardBufferSnapshot[]
   sourceTemplate: string | null
+  plasmaMosSource?: PlasmaMosSourceIdentity | null
+  suspendedPlasmaMosSource?: PlasmaMosSourceIdentity | null
   exitMode?: 'manual-resume' | 'template-duration' | null
   error: string | null
   confirmation: LiveBoardConfirmation | null

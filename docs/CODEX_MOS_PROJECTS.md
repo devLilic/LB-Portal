@@ -1,5 +1,13 @@
 # Proiecte și secțiuni grafice
 
+## Editorul Setări
+
+**Proiecte** se deschide implicit. Selectorul schimbă proiectul editat, iar indicatorul „Activ în runtime” identifică proiectul folosit la execuție. Numele, modul și sursa sunt comune tuturor filelor. Modul CSV afișează folderul și fila de mapări, iar modul Plasma permite mai multe titluri ENPS cu etichete opționale. Pentru Telejurnal cu configurația veche standard, lista implicită include TELEJURNAL 1300, TELEJURNAL 1900 și TELEJURNAL WEEKEND TVRM 1900. Lista explicită a operatorului are prioritate. Schimbarea modului păstrează valorile ascunse.
+
+În **Secțiuni**, destinațiile și timpii se aliniază pe ecrane late. În **Interacțiuni**, rezumatul permite extinderea regulii, iar erorile deschid detaliile. În **Mapări CSV OnAir**, selectarea unui șablon din listă deschide editorul acestuia. Separatorul apare la combinarea a două câmpuri. **Conexiuni** grupează setările globale LiveBoard și Plasma. Bara de salvare se aplică întregului formular.
+
+Verificare locală după build cu `node scripts/qa-settings-electron.cjs`. Proba folosește aplicația Electron compilată, un profil temporar și simulare. Include verificări la lățimile 1920, 1280 și 640 px.
+
 ## Scop
 
 Secțiunile sunt organizate în proiecte independente, create și administrate de operator. Instalarea nouă începe fără proiecte; numele emisiunilor, mapările și interacțiunile sunt create de la zero. Pentru fiecare proiect, operatorul alege în Setări modul **Fișiere CSV** sau **plasma.test**. Modul se salvează per proiect și determină dacă proiectul activ acceptă cereri Plasma ori folosește fluxul CSV local din OnAir.
@@ -70,7 +78,7 @@ Actualizare 24 octombrie 2026: nu mai există proiecte incluse obligatorii. Inst
 | Model și migrare | `src/shared/settings/mosProjects.ts` | Configurație v2, proiecte incluse, adaptare v1 și validare per proiect. |
 | Persistență și API | `settingsStore.ts`, `settingsApi.ts`, `liveboard:set-active-project` | Citire/salvare în main, adaptoare compatibile și activare din configurația salvată curentă. |
 | Execuție și diagnostic | `controller.ts`, `mosMappingResolution.ts` | Stare A/B a proiectului activ, protecții la schimbare, blocarea Plasma pentru proiecte CSV și identitate capturată. |
-| Editor și consolă | `MosMappingsSettings.tsx`, `LiveBoardConsole.tsx` | Proiect editat separat de proiect activ, selectarea modului CSV/Plasma pentru proiecte noi, mesaje RO/EN/RU. |
+| Editor și operare | `MosMappingsSettings.tsx`, `OnAirPage.tsx` | Proiect editat separat de proiect activ, selectarea modului CSV/Plasma pentru proiecte noi și controale OnAir. Interfața separată Consolă a fost eliminată. |
 | Verificare | `mosProjects.spec.ts`, testele controllerului/ingress și `scripts/qa-liveboard.cjs` | Migrare, izolare, persistență, controale Electron și receiver TCP mock fără modificarea setărilor operatorului. |
 
 Codul acestei etape este realizat cu agenții specialiști GPT-6-Luna; integrarea, revizia capturilor și documentația sunt gestionate în chatul principal. Nu se creează o aplicație Electron separată pentru simulator: instrumentul TCP rămâne procesul Node documentat în `LIVEBOARD_MOCK_SERVER.md`.
@@ -81,8 +89,7 @@ Codul acestei etape este realizat cu agenții specialiști GPT-6-Luna; integrare
 - **Renderer compilat: PASS**, `node scripts/qa-renderer-layout.cjs` — reordonare cu selecție păstrată, duplicare/redenumire/salvare/reîncărcare, original nemodificat, referințe și identificatori independenți. Editorul a fost verificat la 640/1280/1920 px, iar copia la 640/1920 px, fără scroll orizontal. Cele nouă capturi sunt în `node_modules/.cache/lbportal-project-editing-20261019/`; au fost revizuite vizual editorul și copia pe ecran îngust.
 - **Build TypeScript/Vite/NSIS x64: PASS**, `npm run build -- --publish never`. Sandboxul a refuzat curățarea/scrierea fișierelor generate din `dist`; aceeași comandă a reușit cu permisiunile necesare. Installer: `release/0.1.0/Default Electron App-0.1.0-x64.exe`.
 - Codul și verificările au fost scrise cu specialiști GPT-6-Luna. Datele probelor sunt fictive; setările operatorului și instalația LiveBoard nu au fost folosite.
-- Proba Electron generală `npm run qa:liveboard -- --skip-captures` nu s-a încheiat cu PASS. Au fost adaptate verificările la cardurile/controalele pliate și la fluxul documentat STOP → reîncercare la salvare. Proba se oprește la afișarea pasului de suspendare din raport: regula CSS existentă `.portal .request-detail .lb-step-list{display:none}` ascunde lista și când detaliile sunt deschise (`src/features/liveboard/liveboard-console.css`). CSS-ul consolei nu a fost schimbat în această intervenție. Verificările funcțiilor noi rămân cele unitare și ale rendererului compilat de mai sus; nu se declară un PASS pentru întreaga probă Electron.
-- Proba Electron generală `npm run qa:liveboard -- --skip-captures` nu s-a încheiat cu PASS. Au fost adaptate verificările la cardurile/controalele pliate și la fluxul documentat STOP → reîncercare la salvare. Proba se oprește la afișarea pasului de suspendare din raport: regula CSS existentă `.portal .request-detail .lb-step-list{display:none}` ascunde lista și când detaliile sunt deschise (`src/features/liveboard/liveboard-console.css`). CSS-ul consolei nu a fost schimbat în această intervenție. Verificările funcțiilor noi rămân cele unitare și ale rendererului compilat de mai sus; nu se declară un PASS pentru întreaga probă Electron.
+- Interfața administrativă Consolă a fost eliminată. Scriptul `scripts/qa-liveboard.cjs` păstrează scenarii UI istorice care depind de `.lb-runtime` și `.mos-report`; acestea trebuie migrate înainte de a declara un PASS pentru verificarea Electron completă.
 
 ### Rezultate inițiale — 15 octombrie 2026
 

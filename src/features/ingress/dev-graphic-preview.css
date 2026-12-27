@@ -1,0 +1,99 @@
+.dev-graphic-preview {
+  color-scheme: dark;
+}
+
+body:has(.dev-graphic-preview) .update-check-button {
+  display: none !important;
+}
+
+.dev-graphic-preview {
+  display: grid;
+  width: 100vw;
+  height: 100vh;
+  place-items: center;
+  overflow: hidden;
+  background: #070b12;
+  color: #fff;
+}
+
+.dev-preview-screen {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  width: min(100vw, 177.7778vh);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 18%, #40536b 0, #2a3a50 42%, #1b2839 100%);
+  box-shadow: 0 0 0 1px #52678188, 0 20px 70px #0009;
+}
+
+.dev-preview-lower-third {
+  container-type: inline-size;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-height: clamp(70px, 13vh, 150px);
+  margin-bottom: 8.5%;
+  overflow: hidden;
+  background: linear-gradient(100deg, #101722f7, #121d2cf5 76%, #17263af5);
+  box-shadow: 0 10px 28px #0008;
+}
+
+.dev-preview-accent {
+  flex: 0 0 clamp(6px, 0.9vw, 14px);
+  background: linear-gradient(180deg, #f1bb53, #d88632);
+}
+
+.dev-preview-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: clamp(3px, 0.65vh, 9px);
+  flex: 1;
+  min-width: 0;
+  padding: 0 0 0 3.2%;
+  white-space: nowrap;
+}
+
+.dev-preview-kicker,
+.dev-preview-headline {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.dev-preview-kicker {
+  width: 60cqw;
+  color: #f1c46d;
+  font-size: clamp(12px, calc(1.15vw + 2px), 20px);
+  font-weight: 750;
+  letter-spacing: 0.035em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.dev-preview-headline {
+  width: 90cqw;
+  color: #fff;
+  font-size: clamp(14px, calc(1.65vw + 2px), 29px);
+  font-weight: 750;
+  line-height: 1.1;
+}
+
+.dev-preview-fitted-text {
+  display: inline-block;
+  width: max-content;
+  white-space: nowrap;
+  transform-origin: left center;
+}
+
+.dev-preview-waiting {
+  align-items: center;
+  justify-content: center;
+  color: #c1cede;
+  font: 500 clamp(14px, 1.5vw, 22px) system-ui, sans-serif;
+}

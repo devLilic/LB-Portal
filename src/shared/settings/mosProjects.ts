@@ -26,6 +26,12 @@ export interface MosProject {
   id: string
   name: string
   kind: MosProjectKind
+  /** Exact ENPS playlist title used to retrieve this project's current Plasma snapshot. */
+  plasmaPlaylistTitle?: string
+  plasmaPlaylistTitles?: string[]
+  plasmaPlaylistLabels?: Record<string,string>
+  /** Display colors for Plasma source templates; never used for playback. */
+  plasmaTemplateColors?: Record<string,string>
   /** Plasma projects receive the shared plasma.test ingress; CSV projects use the local OnAir CSV workspace. */
   mode?: MosProjectMode
   mappings: MosMappingConfig
@@ -34,6 +40,33 @@ export interface MosProject {
   onAirMappings?: OnAirGraphicMapping[]
   staticGraphics?: MosStaticGraphic[]
 }
+const telejurnalTitles = ['TELEJURNAL 1300','TELEJURNAL 1900','TELEJURNAL WEEKEND TVRM 1900']
+
+export function plasmaTitles(project: MosProject): string[] {
+  if (project.plasmaPlaylistTitles !== undefined) return project.plasmaPlaylistTitles
+  const legacy = project.plasmaPlaylistTitle?.trim()
+  if (project.name.trim().toLowerCase() === 'telejurnal' && (!legacy || telejurnalTitles.includes(legacy.toUpperCase()))) {
+    return [...telejurnalTitles]
+  }
+  return legacy ? [legacy] : []
+}
+
+function validateEditions(raw: Record<string,unknown>) {
+  if (raw.plasmaPlaylistTitles === undefined) return {}
+  const titles = raw.plasmaPlaylistTitles
+  if (!Array.isArray(titles) || titles.length > 50 || titles.some(v => typeof v !== 'string' || !v.trim() || v.length > 200)) {
+    throw new Error('Invalid ENPS titles.')
+  }
+  const cleaned = titles.map(v => v.trim().replace(/\s+/g,' '))
+  if (new Set(cleaned.map(v => v.toLowerCase())).size !== cleaned.length) throw new Error('Duplicate ENPS titles.')
+  const aliases = raw.plasmaPlaylistLabels
+  const labels = Object.fromEntries(cleaned.flatMap(title => {
+    const label = isRecord(aliases) && Object.hasOwn(aliases,title) ? aliases[title] : null
+    return typeof label === 'string' && label.trim() ? [[title,label.trim().slice(0,80)]] : []
+  }))
+  return {plasmaPlaylistTitles: cleaned, ...(Object.keys(labels).length ? {plasmaPlaylistLabels:labels} : {})}
+}
+
 export interface MosProjectsConfig {
   version: 2
   activeProjectId: string
@@ -70,11 +103,18 @@ export function validateMosProjects(value: unknown): MosProjectsConfig {
     const onAirCsv = raw.onAirCsv === undefined ? undefined : validateOnAirCsvSource(raw.onAirCsv)
     const onAirMappings = raw.onAirMappings === undefined ? undefined : validateOnAirMappings(raw.onAirMappings, mappings)
     const staticGraphics = raw.staticGraphics === undefined ? undefined : validateMosStaticGraphics(raw.staticGraphics, mappings)
+    const colors = raw.plasmaTemplateColors
+    if (colors !== undefined && (!isRecord(colors) || Object.entries(colors).some(([name,color]) => !name.trim() || name.length > 500 || typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)))) throw new Error('Invalid Plasma template colors.')
     return {
       id: raw.id,
       name: raw.name,
       kind,
       mode,
+      ...validateEditions(raw),
+      ...(colors === undefined ? {} : { plasmaTemplateColors: { ...colors } as Record<string,string> }),
+      ...(typeof raw.plasmaPlaylistTitle === 'string' && raw.plasmaPlaylistTitle.trim()
+        ? { plasmaPlaylistTitle: raw.plasmaPlaylistTitle.trim().slice(0, 200) }
+        : {}),
       mappings,
       ...(raw.interactions === undefined ? {} : { interactions: validateMosInteractions(raw.interactions, mappings) }),
       ...(onAirCsv === undefined ? {} : { onAirCsv }),
@@ -167,6 +207,9 @@ export function duplicateMosProject(project: MosProject, name: string, createId:
     name,
     kind: 'standalone',
     mode: 'csv',
+    ...(project.plasmaPlaylistTitle || project.plasmaPlaylistTitles ? {plasmaPlaylistTitles:[...plasmaTitles(project)]} : {}),
+    ...(project.plasmaPlaylistLabels ? {plasmaPlaylistLabels:{...project.plasmaPlaylistLabels}} : {}),
+    ...(project.plasmaTemplateColors ? {plasmaTemplateColors:{...project.plasmaTemplateColors}} : {}),
     mappings: {
       version: project.mappings.version,
       sections: project.mappings.sections.map(section => ({

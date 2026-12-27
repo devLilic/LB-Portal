@@ -1,8 +1,10 @@
 {
+  "plasmaTemplateColors": {"title":"MOS template colors","help":"Colors identify the graphic type in OnAir.","template":"Template name","add":"Add"},
   "title": "Settings",
   "language": "Language",
   "appearance": "Appearance",
   "mos": {
+    "workspace": {"projects":"Projects","connections":"Connections","columns":"CSV columns"},
     "onAirCsv": {
       "title": "OnAir CSV source",
       "help": "Choose the project CSV folder. For each section, select a detected file and match its headers to graphic data. Map those values to LiveBoard fields in the OnAir CSV mappings tab.",
@@ -136,16 +138,18 @@
       "plasmaEnabled": "This project receives plasma.test requests when active.",
       "csvHelp": "This project uses CSV exports in the OnAir workspace and does not receive Plasma requests.",
       "runtimeActive": "Active at runtime",
+      "projectId": "Project ID",
+      "copyId": "Copy ID",
+      "idCopied": "Project ID copied.",
+      "idCopyFailed": "Could not copy the ID. Select and copy it manually.",
       "standalonePlasmaBlocked": "The active project uses CSV. Incoming Plasma PLAY requests are blocked.",
       "invalidConfig": "Check project names and settings before saving.",
       "selectedProject": "Selected project"
     },
     "nav": "Main navigation",
-    "console": "Console",
     "settings": "Settings",
     "title": "MOS mappings",
     "description": "Map each Plasma source template to one or two target templates, then save the configuration locally.",
-    "close": "Back to console",
     "sections": "Sections",
     "addSection": "Add section",
     "emptySections": "No sections yet. Add a section to start mapping.",
@@ -202,31 +206,6 @@
       "invalidDelay": "Delay must be valid",
       "invalidStructure": "Invalid mapping structure",
       "duplicateId": "Duplicate identifier"
-    },
-    "consoleMapping": {
-      "title": "MOS mapping resolution",
-      "configured": "Configured mapping",
-      "section": "Section",
-      "source": "Plasma source",
-      "param": "Plasma parameter",
-      "field": "LiveBoard field",
-      "value": "Received value",
-      "missing": "Missing from request",
-      "empty": "Received as empty text",
-      "graphicOnly": "{{template}} has no configured text fields (graphic-only template).",
-      "resumeNoParams": "RESUME command: only the template name is used; no parameter mappings are required.",
-      "manualResume": "Exit: manual RESUME",
-      "duration": "Exit: template duration, {{seconds}} seconds",
-      "pairDelay": "Configured buffer pause: RESUME → PLAY, {{ms}} ms",
-      "missingParams": "Mapped parameters missing from request",
-      "unmappedParams": "Received parameters without a mapping",
-      "notExecuted": "Configuration report only. This request has been received; no LiveBoard action was executed.",
-      "rawRequest": "Raw request JSON",
-      "unmapped": "No saved mapping matches this template.",
-      "invalid-request": "Request template or parameters are invalid. No mapping was resolved.",
-      "settings-error": "Mapping settings could not be read. No mapping was resolved.",
-      "project-disabled": "Plasma execution is disabled for this project.",
-      "projectDisabledHelp": "The active project uses CSV. No Plasma mapping or LiveBoard action was run."
     },
     "projectSettings": "Project settings",
     "stepIdentity": "Section and destinations",
@@ -297,6 +276,7 @@
       "ruleSummary": "When {{event}} at {{section}}: {{actions}}"
     }
   },
+  "plasma": {"connection": {"title": "Plasma connection", "help": "Plasma server address. When activating a Plasma project, LB-Portal requests its current edition over the secured connection.", "serverUrl": "Plasma server address", "playlistTitle": "ENPS playlist title for this project", "security": "Use HTTPS when the connection crosses the network. Requests are authenticated with the existing LB-Portal key.", "invalidUrl": "Enter the Plasma server origin without a path or credentials."}},
   "liveBoard": {
     "title": "LiveBoard execution",
     "runtime": "LiveBoard",

@@ -1,5 +1,23 @@
 # Development Workflow
 
+[Ordinea sincroanelor din snapshoturile Plasma](CODEX_PLASMA_INGRESS_CONTRACT.md#ordinea-sincroanelor-din-snapshoturile-plasma) urmărește pozițiile textuale și gruparea VOX din editor.
+
+[Scurtăturile OnAir CSV](CODEX_ONAIR_CSV.md#reîmprospătare-și-selectare-din-tastatură) descriu refresh-ul și focalizarea ultimului titlu cu U sau Numpad 0. Space păstrează acțiunea PLAY/Resume existentă.
+
+[Project activation](CODEX_ONAIR_CSV.md#activarea-proiectului-plasma) includes the selected MOS edition and an Electron loading-state check.
+
+[Suspendarea MOS în OnAir](CODEX_ONAIR_CSV.md#suspendarea-elementelor-mos-din-plasma) descrie marcajul local și verificarea restaurării în Electron.
+
+[Bidirectional playback state](CODEX_PLASMA_INGRESS_CONTRACT.md#bidirectional-playback-state) covers OnAir-to-Plasma identity synchronization.
+
+[Shared MOS playback identity](CODEX_PLASMA_INGRESS_CONTRACT.md#shared-mos-playback-identity) covers Plasma HTTP PLAY/RESUME and OnAir indicators.
+
+Verification covered 32 focused unit tests, TypeScript and Vite builds, and `scripts/qa-story-onair-electron.cjs` with real loopback HTTP requests and simulated LiveBoard. Identical graphics in different stories were distinguished and an incorrect RESUME was blocked.
+
+[Identitatea graficii MOS active](CODEX_ONAIR_CSV.md#identitatea-graficii-mos-active) delimitează PLAY și RESUME după playlist, știre și element, inclusiv la restaurarea după suspendare.
+
+[Editorul Setări și verificarea în Electron](CODEX_MOS_PROJECTS.md#editorul-setări) acoperă proiectele, conexiunile și mapările CSV.
+
 Versiunile și publicarea installerului Windows prin taguri Git sunt descrise în [ghidul de release](RELEASING.md).
 
 ## OnAir / CSV per proiect
@@ -9,6 +27,10 @@ Selectorul proiectului OnAir este și selectorul proiectului de execuție LiveBo
 Graficele fixe configurate opțional în proiect (de exemplu logo sau burtieră constantă) apar în OnAir fără snapshot CSV. Valorile și destinațiile sunt citite din proiectul salvat în Electron main și trimise prin controllerul local; payloadul Plasma și contractul receiverului rămân neschimbate. Detalii în [contractul proiectelor](CODEX_MOS_PROJECTS.md).
 
 Fila de mapări CSV OnAir este disponibilă doar în editorul proiectelor aflate în modul **Fișiere CSV**; proiectele `plasma.test` păstrează filele pentru secțiuni, interacțiuni și grafici fixe.
+
+La activarea unui proiect OnAir CSV cu sursă configurată, LB-Portal reîmprospătează exportul CSV înainte de schimbarea runtime-ului; dacă sursa nu este configurată, nu există date de reîmprospătat și activarea continuă. Pentru Plasma, consultă [selecția ediției și lista de știri](CODEX_ONAIR_CSV.md#playlisturi-mos-primite-din-plasma): zilele trecute folosesc ediții ENPS identificate exact și confirmate explicit, fără oprirea graficii active. Detaliile sunt în [contractul API](CODEX_PLASMA_INGRESS_CONTRACT.md#http-contract). Verificarea Electron cu date simulate se rulează după build prin `node scripts/qa-settings-electron.cjs`.
+
+Știrile fără MOS rămân în lista verticală cu un mesaj de problemă. Pentru proiectele OnAir Plasma, LB-Portal cere snapshotul de la API-ul Plasma la activare/reîmprospătare și îl păstrează local; identificatorul intern al proiectului nu se mai copiază în Plasma. Configurația păstrează titlurile ENPS per proiect și adresa serverului Plasma global.
 
 Corecția PLAY pentru câmpuri compuse din 22 octombrie 2026 este descrisă în [contractul OnAir](CODEX_ONAIR_CSV.md#corecție-play-pentru-nume-și-funcție--22-octombrie-2026): PLAY și Resume folosesc valorile compuse de resolver, astfel încât `Nume` și `Nume_M` primesc același nume cu funcție. Cheia sursă CSV și numele contentului destinație LiveBoard se configurează separat.
 
@@ -116,3 +138,4 @@ The current stylesheet directives and PostCSS plugins use Tailwind CSS 3 (`@tail
 - Push the completed module changes to GitHub.
 - Keep commit messages specific to the module outcome.
 În OnAir, proiectele `plasma.test` afișează un mesaj de control din Plasma în locul solicitării directorului PA CSV. Proiectele CSV păstrează mesajul de configurare a directorului.
+Verificarea sincronizării stărilor MOS Plasma, inclusiv suspendare și revenire între secțiuni, este descrisă în [contractul ingress](CODEX_PLASMA_INGRESS_CONTRACT.md#sincronizarea-stărilor-de-redare-cu-plasma). Rulează testele `interactionsEvents.spec.ts` și `receiverMappingSnapshot.spec.ts` împreună cu verificarea TypeScript.

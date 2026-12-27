@@ -10,6 +10,7 @@ import type { MosMappingConfig } from '../../../src/shared/settings/mosMappings'
 import type { MosProjectsConfig } from '../../../src/shared/settings/mosProjects'
 import { getActiveMosProject, normalizeMosProjects, type MosMappingSettings } from '../../../src/shared/settings/mosProjects'
 import type { LiveBoardConnectionSettings } from '../../../src/shared/liveboard/connection'
+import type { PlasmaConnectionSettings } from '../../../src/shared/settings/types'
 import { invoke } from './shared'
 
 export function registerSettingsApi() {
@@ -70,6 +71,14 @@ export function registerSettingsApi() {
     async trySaveLiveBoardConnection(value: LiveBoardConnectionSettings): Promise<SettingsSaveAttempt<LiveBoardConnectionSettings>> {
       const response = await invoke(ipcInvokeChannels.settingsSet, { key: 'liveBoardConnection', value })
       return toSaveAttempt<LiveBoardConnectionSettings>(response)
+    },
+    async getPlasmaConnection(): Promise<PlasmaConnectionSettings> {
+      const response = await invoke(ipcInvokeChannels.settingsGet, { key: 'plasmaConnection' })
+      return extractValue(response)
+    },
+    async setPlasmaConnection(value: PlasmaConnectionSettings): Promise<PlasmaConnectionSettings> {
+      const response = await invoke(ipcInvokeChannels.settingsSet, { key: 'plasmaConnection', value })
+      return extractValue(response)
     },
   })
 }

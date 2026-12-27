@@ -1,8 +1,10 @@
 {
+  "plasmaTemplateColors": {"title":"Culori pentru template-uri MOS","help":"Culoarea identifică tipul graficii în OnAir.","template":"Numele template-ului","add":"Adaugă"},
   "title": "Setari",
   "language": "Limba",
   "appearance": "Aspect",
   "mos": {
+    "workspace": {"projects":"Proiecte","connections":"Conexiuni","columns":"Coloane CSV"},
     "onAirCsv": {
       "title": "Sursa CSV OnAir",
       "help": "Alege folderul CSV al proiectului. Pentru fiecare secțiune, selectează un fișier detectat și asociază antetele lui cu datele grafice. Maparea către câmpurile LiveBoard se configurează în fila Mapări CSV OnAir.",
@@ -24,11 +26,9 @@
       "chooseColumn": "Alege o coloană detectată"
     },
     "nav": "Navigare principală",
-    "console": "Consolă",
     "settings": "Setări",
     "title": "Mapări MOS",
     "description": "Asociază fiecare template sursă Plasma cu unul sau două template-uri destinație și salvează configurația local.",
-    "close": "Înapoi la consolă",
     "sections": "Secțiuni",
     "addSection": "Adaugă secțiune",
     "emptySections": "Nu există secțiuni. Adaugă o secțiune pentru a începe maparea.",
@@ -85,31 +85,6 @@
       "invalidDelay": "Întârzierea nu este validă",
       "invalidStructure": "Structura mapării nu este validă",
       "duplicateId": "Identificator duplicat"
-    },
-    "consoleMapping": {
-      "title": "Rezolvarea mapării MOS",
-      "configured": "Mapare configurată",
-      "section": "Secțiune",
-      "source": "Sursă Plasma",
-      "param": "Parametru Plasma",
-      "field": "Câmp LiveBoard",
-      "value": "Valoare primită",
-      "missing": "Lipsește din cerere",
-      "empty": "Primit ca text gol",
-      "graphicOnly": "{{template}} nu are câmpuri text configurate (șablon doar cu grafică).",
-      "resumeNoParams": "Comandă RESUME: se folosește doar numele template-ului; nu sunt necesare mapări de parametri.",
-      "manualResume": "Ieșire: RESUME manual",
-      "duration": "Ieșire: durata șablonului, {{seconds}} secunde",
-      "pairDelay": "Pauză configurată între buffere: RESUME → PLAY, {{ms}} ms",
-      "missingParams": "Parametri mapați care lipsesc din cerere",
-      "unmappedParams": "Parametri primiți fără mapare",
-      "notExecuted": "Raportul arată doar configurația. Cererea a fost primită; nu s-a executat nicio acțiune LiveBoard.",
-      "rawRequest": "JSON-ul brut al cererii",
-      "unmapped": "Nicio mapare salvată nu corespunde acestui șablon.",
-      "invalid-request": "Șablonul sau parametrii cererii sunt invalizi. Nu s-a rezolvat nicio mapare.",
-      "settings-error": "Setările mapărilor nu au putut fi citite. Nu s-a rezolvat nicio mapare.",
-      "project-disabled": "Execuția Plasma este dezactivată pentru acest proiect.",
-      "projectDisabledHelp": "Proiectul activ folosește CSV. Nu s-a rulat nicio mapare Plasma sau acțiune LiveBoard."
     },
     "onAirMappings": {
       "title": "Mapări CSV OnAir",
@@ -224,6 +199,10 @@
       "plasmaEnabled": "Proiectul primește cereri de la plasma.test când este activ.",
       "csvHelp": "Proiectul folosește exporturile CSV din spațiul de lucru OnAir și nu primește cereri Plasma.",
       "runtimeActive": "Activ în runtime",
+      "projectId": "ID proiect",
+      "copyId": "Copiază ID",
+      "idCopied": "ID-ul proiectului a fost copiat.",
+      "idCopyFailed": "ID-ul nu a putut fi copiat. Selectează-l și copiază-l manual.",
       "standalonePlasmaBlocked": "Proiectul activ folosește CSV. Cererile Plasma PLAY primite sunt blocate.",
       "invalidConfig": "Verifică numele și setările proiectelor înainte de salvare.",
       "selectedProject": "Proiect selectat"
@@ -297,6 +276,7 @@
       "ruleSummary": "La {{event}} în {{section}}: {{actions}}"
     }
   },
+  "plasma": {"connection": {"title": "Conexiune Plasma", "help": "Adresa serverului Plasma. La activarea unui proiect Plasma, LB-Portal cere ediția curentă prin conexiune securizată.", "serverUrl": "Adresa serverului Plasma", "playlistTitle": "Titlul ENPS pentru acest proiect", "security": "Folosește HTTPS când conexiunea traversează rețeaua. Cererile sunt autentificate cu cheia existentă LB-Portal.", "invalidUrl": "Introdu originea completă a serverului Plasma, fără cale sau credențiale."}},
   "liveBoard": {
     "title": "Execuție LiveBoard",
     "runtime": "LiveBoard",

@@ -1,0 +1,21 @@
+.edition-bar { display:flex; flex:none; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 10px; margin:0 0 8px; background:#101b2b; border:1px solid #293e5a; border-radius:8px; color:#deebfc; font-size:13px }
+.edition-bar > strong { margin-right:6px; overflow-wrap:anywhere }
+.edition-bar :is(select,input,button) { box-sizing:border-box; min-height:34px; max-width:100%; border:1px solid #395274; background:#091321; color:#eef5ff; border-radius:6px; padding:5px 9px; font:inherit; color-scheme:dark }
+.edition-bar select { min-width:0; width:200px; flex:0 0 200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.edition-bar button { cursor:pointer; background:#192c46 }
+.edition-bar .edition-catalog { font-size:18px; line-height:1; width:34px }
+.edition-catalog[aria-busy=true] span { display:inline-block; animation:edition-load-spin .9s linear infinite }
+.edition-bar .edition-load { background:#244f88; border-color:#568acb; font-weight:650 }
+.edition-bar .edition-load-spinner { display:grid; flex:none; width:22px; height:22px; place-items:center; color:#9ccaff }
+.edition-bar .edition-load-spinner svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-width:3; animation:edition-load-spin .75s linear infinite }
+@keyframes edition-load-spin { to { transform:rotate(360deg) } }
+.edition-bar button:disabled { opacity:.6; cursor:default }
+.edition-bar button:hover:enabled { border-color:#9ccaff }
+.edition-bar :focus-visible { outline:2px solid #91c4ff; outline-offset:2px }
+.edition-loaded { display:flex; align-items:center; flex-wrap:wrap; gap:5px 10px; margin-left:auto; color:#acbfd8; font-size:12px; overflow-wrap:anywhere }
+.edition-window { flex-basis:100%; color:#acbfd8; font-size:11px }
+.edition-catalog-warning { color:#ffce74; font-size:11px }
+.edition-loaded b { color:#89dfbe }
+.edition-loaded.pending, .edition-loaded.pending b { color:#ffce74 }
+@media(max-width:980px){ .edition-loaded { margin-left:0 } }
+@media(prefers-reduced-motion:reduce){ .edition-catalog[aria-busy=true] span,.edition-bar .edition-load-spinner svg { animation:none } }
