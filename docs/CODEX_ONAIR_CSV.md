@@ -41,7 +41,7 @@ PLAY local asociază secțiunii identitatea `playlistId`, `groupId`, `itemId`, d
 
 Pentru Plasma, fiecare știre afișează o singură coloană în ordinea workspace-ului Plasma. `kind: vox` este un marcaj fără PLAY; `snippet` afișează primele șapte cuvinte disponibile ale intervenției. Reîncarcă MOS pentru a actualiza snapshoturile vechi. Culorile configurate per template în Setări identifică vizual tipul și nu schimbă maparea sau execuția.
 
-Oprește toate rămâne disponibil când proiectul LiveBoard activ are secțiuni pornite, suspendate sau cu stare incertă, chiar dacă este selectat alt playlist sau proiect. Confirmarea indică proiectul activ; oprirea se trimite acelui proiect prin controllerul existent, fără restaurările automate.
+Oprește toate rămâne disponibil în simulare sau cu TCP conectat, inclusiv când toate secțiunile apar OFF, chiar dacă este selectat alt playlist sau proiect. Confirmarea indică proiectul activ; oprirea se trimite acelui proiect prin controllerul existent, fără restaurările automate.
 
 ## Rol și sursă
 

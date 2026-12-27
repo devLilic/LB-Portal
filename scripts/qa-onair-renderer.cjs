@@ -131,6 +131,10 @@ async function main() {
     window.liveBoardApi = {
       onSnapshot: () => () => {},
       getSnapshot: async () => runtimeSnapshot(),
+      stopAllProjectSections: async id => {
+        window.__onAirCalls.stopAll = id
+        return { snapshot: runtimeSnapshot(), stopped: 1, failedSectionIds: [] }
+      },
       setActiveProject: async id => {
         window.__onAirCalls.activeProjectChanges++
         window.__onAirCalls.order.push('activate')
@@ -223,6 +227,11 @@ async function main() {
     await page.getByRole('button', { name: 'Activate project', exact: true }).click()
     await page.waitForFunction(() => window.__activeRuntimeProject.id === 'qa-two')
     await page.locator('.onair-operator-toggle').click()
+    const stopAll = page.locator('.onair-stop-all')
+    assert.equal(await stopAll.isEnabled(), true, 'STOP must be available with all sections OFF')
+    page.once('dialog', dialog => dialog.accept())
+    await stopAll.click()
+    await page.waitForFunction(() => window.__onAirCalls.stopAll === 'qa-two')
     await page.keyboard.press('u')
     const last = page.locator('[data-onair-item-id="new-last-title"]')
     await last.waitFor()

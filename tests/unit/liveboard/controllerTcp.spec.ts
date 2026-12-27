@@ -26,6 +26,17 @@ afterEach(async () => {
 })
 
 describe('LiveBoard controller over TCP', () => {
+  it('sends STOP to both targets even when the section is already OFF', async () => {
+    const commands: string[] = []
+    const port = await listen((line, socket) => { commands.push(line); socket.write('OK\n') })
+    const controller = createController(port)
+    await controller.connect()
+    expect(controller.snapshot.sections[0]?.state).toBe('OFF')
+    const result = await controller.stopAllProjectSections(controller.snapshot.activeProject.id)
+    expect(result.failedSectionIds).toEqual([])
+    expect(commands).toEqual(['LBC_STOPCONTENT "01_QA_A"', 'LBC_STOPCONTENT "01_QA_B"'])
+  })
+
   it('completes a protocol-acknowledged A/B/A sequence with full field writes and ordered transitions', async () => {
     const commands: string[] = []
     const port = await listen((line, socket) => { commands.push(line); socket.write('OK\n') })

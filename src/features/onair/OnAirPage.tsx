@@ -308,7 +308,7 @@ export default function OnAirPage({selectedProjectId,onSelectedProjectIdChange,c
   },3000)
   return()=>window.clearInterval(timer)
  },[project?.id,mosProject?.mode,loading,busy,projectActivationBusy,loadSnapshot])
- const stopAllAvailable=!!liveBoard&&liveBoard.sections.some(section=>section.state!=='OFF'||section.pendingRestore)&&!liveBoardExecutionBusy&&(liveBoard.connection.mode==='simulation'||liveBoard.connection.status==='connected')
+ const stopAllAvailable=!!liveBoard&&(liveBoard.connection.mode==='simulation'||liveBoard.connection.status==='connected')
  const stopAllProjectGraphics=async()=>{
   if(!liveBoard||!stopAllAvailable||stopAllBusy)return
   if(!window.confirm(t('staticGraphics.stopAllConfirm',{project:liveBoard.activeProject.name})))return
