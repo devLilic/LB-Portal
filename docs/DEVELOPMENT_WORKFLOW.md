@@ -1,5 +1,7 @@
 # Development Workflow
 
+- [Interval minim între două PLAY](CODEX_PLASMA_INGRESS_CONTRACT.md#interval-minim-între-două-play) pentru protejarea tranziției de intrare în LB-Portal.
+
 [Ordinea sincroanelor din snapshoturile Plasma](CODEX_PLASMA_INGRESS_CONTRACT.md#ordinea-sincroanelor-din-snapshoturile-plasma) urmărește pozițiile textuale și gruparea VOX din editor.
 
 [Scurtăturile OnAir CSV](CODEX_ONAIR_CSV.md#reîmprospătare-și-selectare-din-tastatură) descriu refresh-ul și focalizarea ultimului titlu cu U sau Numpad 0. Space păstrează acțiunea PLAY/Resume existentă.

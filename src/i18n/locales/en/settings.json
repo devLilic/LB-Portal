@@ -163,6 +163,8 @@
     "targetNumber": "Target {{number}}",
     "target": "Target",
     "resumeDelay": "RESUME → PLAY delay",
+    "playInterval": "Minimum interval between PLAY commands",
+    "playIntervalHelp": "After PLAY, temporarily block another graphic in this section. Set 0 ms to disable.",
     "resumeDelayHelp": "Applied only when two targets alternate buffers.",
     "sources": "Plasma source templates",
     "sourcesHelp": "One section can accept multiple source templates.",

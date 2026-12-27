@@ -26,6 +26,27 @@ afterEach(async () => {
 })
 
 describe('LiveBoard controller over TCP', () => {
+  it('rejects a second queued PLAY without preparing the other buffer or resuming the first', async () => {
+    const commands: string[] = []
+    const port = await listen((line, socket) => { commands.push(line); socket.write('OK\n') })
+    const config = structuredClone(mappings)
+    config.sections[0]!.playIntervalMs = 1500
+    const controller = new LiveBoardController({ ...settings, port }, config)
+    controllers.push(controller)
+    await controller.connect()
+    const [first, second] = await Promise.all([
+      controller.execute(request('first', 'One', 'A')),
+      controller.execute(request('second', 'Two', 'B')),
+    ])
+    expect(first.status).toBe('completed')
+    expect(second.status).toBe('blocked')
+    expect(commands).toEqual([
+      'LBC_SETTEMPLATEOBJECTVALUE "01_QA_A", "TITLE_A", "One"',
+      'LBC_SETTEMPLATEOBJECTVALUE "01_QA_A", "SUBTITLE_A", "A"',
+      'LBC_PLAYCONTENT "01_QA_A"',
+    ])
+  })
+
   it('sends STOP to both targets even when the section is already OFF', async () => {
     const commands: string[] = []
     const port = await listen((line, socket) => { commands.push(line); socket.write('OK\n') })

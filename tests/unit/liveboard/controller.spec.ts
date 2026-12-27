@@ -273,3 +273,45 @@ describe('LiveBoard controller',()=>{
     expect(second.projectId).toBe(retrospective.id)
   })
 })
+
+describe('section PLAY interval', () => {
+  it('blocks rapid replacement before field writes, without extending the interval', async () => {
+    vi.useFakeTimers({toFake:['Date']})
+    const config=structuredClone(mapping)
+    config.sections[0]!.playIntervalMs=1500
+    const c=new LiveBoardController(connection,config)
+    const play=(requestId:string,Title:string)=>{
+      const params={Title,strap:'test'}
+      return c.execute({requestId,template:'MOS',params,mapping:resolveMosMapping({type:'mos-play',template:'MOS',params},config)})
+    }
+    try {
+      expect((await play('initial','first')).status).toBe('completed')
+      vi.setSystemTime(Date.now()+1499)
+      expect((await play('repeat','first')).status).toBe('noop')
+      expect(await play('early','second')).toMatchObject({status:'blocked',steps:[],afterState:'ON_A'})
+      vi.setSystemTime(Date.now()+1)
+      expect(c.snapshot.sections[0]?.state).toBe('ON_A')
+      expect(await play('ready','second')).toMatchObject({status:'completed',afterState:'ON_B'})
+      expect((await c.stopAllProjectSections(c.snapshot.activeProject.id)).stopped).toBe(1)
+    } finally {c.dispose()}
+  })
+
+  it('allows a different section and manual exit during the interval', async () => {
+    vi.useFakeTimers({toFake:['Date']})
+    const config=structuredClone(mapping)
+    config.sections[0]!.playIntervalMs=2000
+    const other=structuredClone(config.sections[0]!)
+    other.id='other'
+    other.targets=[{id:'other-target',template:'LB-C'}]
+    other.sources=[{id:'other-source',template:'OTHER',exitMode:'manual-resume',durationSeconds:6,fields:[]}]
+    config.sections.push(other)
+    const c=new LiveBoardController(connection,config)
+    try {
+      for (const template of ['MOS','OTHER']) {
+        expect((await c.execute({requestId:template,template,params:{Title:'abc',strap:'test'}})).status).toBe('completed')
+      }
+      await c.takeOut('s')
+      expect(c.snapshot.sections[0]?.state).toBe('OFF')
+    } finally {c.dispose()}
+  })
+})

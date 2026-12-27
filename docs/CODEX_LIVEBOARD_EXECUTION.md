@@ -115,3 +115,9 @@ Etapa este documentată în [contractul proiectelor](CODEX_MOS_PROJECTS.md): con
 [Contractul interacțiunilor](CODEX_SECTION_INTERACTIONS.md) documentează regulile per proiect, evenimentele și acțiunile ordonate, suspendarea/revenirea pe același buffer, durata sursei executate și anularea la oprire sau stare incertă. Include pașii de configurare a exemplului Nume → Titluri și instrumentele dezvoltate. Editorul folosește lățimea ferestrei; aplicația pornește maximizată cu DevTools dezactivat.
 
 **90 teste relevante LB-Portal, 12 teste frontend Plasma și 159 verificări Electron izolate: PASS. Build TypeScript/Vite/NSIS x64: PASS.** Cele două cazuri STOP cu rezultate mixte verifică jurnalizarea separată a fiecărei destinații. Proba Electron finală a folosit `--skip-captures`; rendererul compilat a fost verificat separat la 640/1280/1920 px, fără scroll orizontal, cu șapte capturi și revizie vizuală. Verificările folosesc HTTP real, TCP mock și setări temporare; output-ul video/animațiile pe LiveBoard real rămân de verificat pe instalație.
+
+## Interval minim între două PLAY
+
+În Setări → Secțiuni → Timpi, operatorul poate alege un interval de 0–10 000 ms pentru fiecare secțiune. Valoarea 0 sau lipsa setării păstrează comportamentul anterior. Pentru o animație de intrare de 1,5 s se aleg 1500 ms.
+
+După confirmarea PLAY, LB-Portal respinge o nouă cerere de înlocuire în aceeași secțiune activă înainte de a scrie câmpuri, a executa interacțiuni sau a retrage grafica. Răspunsul existent `execution.status = blocked` permite o nouă încercare manuală după tranziție. Cererea respinsă nu se reia automat. Cele două buffere împart intervalul. Celelalte secțiuni, RESUME și STOP rămân disponibile. Testele controller.spec.ts și controllerTcp.spec.ts verifică intervalul și comenzile pe un server TCP local.

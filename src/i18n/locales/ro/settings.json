@@ -42,6 +42,8 @@
     "targetNumber": "Destinația {{number}}",
     "target": "Destinație",
     "resumeDelay": "Pauză între RESUME și PLAY",
+    "playInterval": "Interval minim între două PLAY",
+    "playIntervalHelp": "După PLAY, blochează temporar altă grafică în aceeași secțiune. 0 ms dezactivează protecția.",
     "resumeDelayHelp": "Se aplică numai când două destinații alternează bufferele.",
     "sources": "Template-uri sursă Plasma",
     "sourcesHelp": "O secțiune poate accepta mai multe template-uri sursă.",

@@ -171,3 +171,9 @@ Plasma identifică întâi sincroanele în ordinea textului și calculează frag
 Snapshotul OnAir folosește aceeași ordine ca editorul Plasma. Graficele recuperate din vechea zonă VOX reintră la poziția calculată dacă nu au o poziționare manuală explicită. Reîncărcarea snapshotului poate modifica ordinea și numărul aparițiilor. Identitățile de redare depind de cheia sursei și de numărul apariției.
 
 Schema HTTP PLAY/RESUME, autentificarea, confirmarea și transportul TCP rămân neschimbate. Verificările de proiecție sunt în `PlasmaOnAirMosSequenceTest` și în testele parserului Plasma. Contractul pereche este în [documentația Plasma](C:/laragon/www/plasma/docs/codex/enps-playlist-import.md#aparițiile-mos-și-vox-în-text).
+
+## Interval minim între două PLAY
+
+În Setări → Secțiuni → Timpi, operatorul poate alege un interval de 0–10 000 ms pentru fiecare secțiune. Valoarea 0 sau lipsa setării păstrează comportamentul anterior. Pentru o animație de intrare de 1,5 s se aleg 1500 ms.
+
+După confirmarea PLAY, LB-Portal respinge o nouă cerere de înlocuire în aceeași secțiune activă înainte de a scrie câmpuri, a executa interacțiuni sau a retrage grafica. Răspunsul existent `execution.status = blocked` permite o nouă încercare manuală după tranziție. Cererea respinsă nu se reia automat. Cele două buffere împart intervalul. Celelalte secțiuni, RESUME și STOP rămân disponibile. Testele controller.spec.ts și controllerTcp.spec.ts verifică intervalul și comenzile pe un server TCP local.

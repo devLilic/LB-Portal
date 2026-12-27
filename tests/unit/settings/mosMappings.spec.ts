@@ -38,6 +38,7 @@ describe('MOS mapping validation', () => {
   it.each([
     ['blank section name', 'required', (config: any) => { config.sections[0].name = '  ' }],
     ['zero automatic duration', 'invalidDuration', (config: any) => { config.sections[0].sources[0].exitMode = 'template-duration'; config.sections[0].sources[0].durationSeconds = 0 }],
+    ['invalid section PLAY interval', 'invalidDelay', (config: any) => { config.sections[0].playIntervalMs = -1 }],
     ['unsupported transition delay', 'invalidDelay', (config: any) => { config.sections[0].resumePlayDelayMs = 42 }],
     ['more than two buffers', 'invalidStructure', (config: any) => { config.sections[0].targets.push({ id: 'target-3', template: 'out-c' }) }],
     ['no destination', 'invalidStructure', (config: any) => { config.sections[0].targets = [] }],

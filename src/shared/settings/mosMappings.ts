@@ -9,6 +9,7 @@ export interface MosMappingSection {
   targets: MosMappingTarget[]
   resumePlayDelayMs: number
   dataPropagationDelayMs?: number
+  playIntervalMs?: number
   sources: MosMappingSource[]
   /** Section-specific CSV file and selected headers for each semantic field. Omit for sections without CSV input. */
   csvSource?: {
@@ -44,6 +45,7 @@ export function getMosTargetFields(value: unknown): string[] {
 }
 
 export const emptyMosMappingConfig: MosMappingConfig = { version: 1, sections: [] }
+export const playIntervalChoices = [0, 250, 500, 750, 1000, 1250, 1500, 1750, 2000, 2500, 3000, 4000, 5000, 7500, 10000] as const
 export const mosMappingResumeDelayChoices = [0, 50, 100, 150, 200, 250, 500, 1000] as const
 export const mosMappingDataPropagationDelayChoices = [0, 100, 250, 500, 1000] as const
 
@@ -94,6 +96,7 @@ export function getMosMappingIssues(value: unknown, options:{allowEmptySources?:
       }
     }
     if (!mosMappingResumeDelayChoices.includes(section.resumePlayDelayMs as typeof mosMappingResumeDelayChoices[number])) issue('invalidDelay', `${sp}.resumePlayDelayMs`)
+    if (section.playIntervalMs !== undefined && !playIntervalChoices.includes(section.playIntervalMs as typeof playIntervalChoices[number])) issue('invalidDelay', `${sp}.playIntervalMs`)
     if (section.dataPropagationDelayMs !== undefined && !mosMappingDataPropagationDelayChoices.includes(section.dataPropagationDelayMs as typeof mosMappingDataPropagationDelayChoices[number])) issue('invalidDelay', `${sp}.dataPropagationDelayMs`)
     if (section.targets.length < 1 || section.targets.length > 2) issue('invalidStructure', `${sp}.targets`)
     section.targets.forEach((rawTarget: unknown, ti: number) => {
